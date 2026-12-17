@@ -1,0 +1,6 @@
+node_modules/
+sky3d-output/
+tests/.tmp-output/
+*.hdr
+*.glb
+.DS_Store

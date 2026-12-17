@@ -1,0 +1,5 @@
+name: "sky_3d_studio"
+title: "Sky 3D Studio"
+description: "Generate procedural skies, skydomes, HDR/PNG panoramas and Godot sky setups with Rama's Sky 3D Studio World Edition (24 world & Nusantara presets) via its zero-dependency MCP server or Studio web page. Use when a game/scene needs a sky, golden hour, fog, clouds, stars, moon, aurora, or sky lighting/ambience."
+category: "Game development"
+include_in_prompt: true

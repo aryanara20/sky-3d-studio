@@ -1,0 +1,1517 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sky 3D Studio — World Edition + MCP Bridge</title>
+    <meta name="description" content="Procedural sky generator with 24 world & Nusantara presets. Export Radiance .HDR, 360 equirectangular .PNG, and SkyDome .GLB, or generate headless via a zero-dependency MCP server for Muse, Hermes, Claude, and Codex. MIT by Rama Nararya Anuraga (SAVOSARENTEAM).">
+    <meta name="author" content="Rama Nararya Anuraga (SAVOSARENTEAM)">
+    <meta name="theme-color" content="#090c12">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Sky 3D Studio — World Edition + MCP Bridge">
+    <meta property="og:description" content="24 procedural sky presets (Senja Jawa, Bromo, Bali, aurora, Milky Way). Export .HDR / 360 .PNG / SkyDome .GLB or generate via MCP. MIT.">
+    <meta property="og:image" content="https://raw.githubusercontent.com/aryanara20/sky-3d-studio/main/docs/thumbnail.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%231d345c'/%3E%3Cstop offset='0.65' stop-color='%23f58a42'/%3E%3Cstop offset='1' stop-color='%23241b16'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='20' fill='url(%23g)'/%3E%3Ccircle cx='50' cy='58' r='13' fill='%23fff3d6'/%3E%3C/svg%3E">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        studio: {
+                            bg: '#f2f4f8',
+                            card: '#ffffff',
+                            border: '#d9e1ec',
+                            accent: '#6366f1',
+                            darkBg: '#090c12',
+                            darkCard: '#101521',
+                            darkBorder: '#1f293d'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <!-- Three.js Import Map (r160) -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; font-family: 'Inter', sans-serif; user-select: none;
+        }
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.6); }
+
+        input[type="range"] {
+            -webkit-appearance: none; appearance: none;
+            width: 100%; height: 5px; border-radius: 999px;
+            background: #cbd5e1; outline: none; cursor: pointer;
+        }
+        .dark input[type="range"] { background: #233047; }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; appearance: none;
+            width: 14px; height: 14px; border-radius: 50%;
+            background: #6366f1; border: 2px solid #ffffff;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.4); cursor: pointer;
+            transition: transform 0.1s ease;
+        }
+        .dark input[type="range"]::-webkit-slider-thumb { border-color: #101521; }
+        input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.18); }
+
+        input[type="color"] {
+            -webkit-appearance: none; appearance: none;
+            border: none; width: 100%; height: 28px;
+            border-radius: 7px; cursor: pointer; background: transparent; padding: 0;
+        }
+        input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+        input[type="color"]::-webkit-color-swatch {
+            border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 7px;
+        }
+
+        #viewport canvas { display: block; width: 100%; height: 100%; outline: none; }
+        .code-block { user-select: text; -webkit-user-select: text; }
+    </style>
+</head>
+<body class="bg-studio-bg dark:bg-studio-darkBg text-slate-800 dark:text-slate-100 flex flex-col h-screen w-screen overflow-hidden transition-colors duration-200">
+
+    <!-- ==================== TOP HEADER BAR ==================== -->
+    <header class="shrink-0 z-30 bg-white/95 dark:bg-studio-darkCard/95 backdrop-blur-md border-b border-studio-border dark:border-studio-darkBorder px-3 sm:px-4 py-2 flex items-center justify-between gap-2 shadow-sm">
+        <!-- Left: Mobile Library Toggle + Brand -->
+        <div class="flex items-center gap-2 min-w-0">
+            <button id="btn-toggle-left" class="lg:hidden h-8 w-8 rounded-lg border border-studio-border dark:border-studio-darkBorder flex items-center justify-center text-slate-600 dark:text-slate-300" title="Sky Presets">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
+            <div class="w-8 h-8 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+            </div>
+            <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                    <span class="font-bold text-sm tracking-tight text-slate-900 dark:text-white truncate">Sky 3D Studio</span>
+                    <span class="hidden sm:inline-block text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/25">WORLD · 24</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: MCP Bridge, Seed, HDR Res, Export HDR, PNG, GLB, Theme -->
+        <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-open-mcp" class="h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white text-xs font-semibold shadow-sm shadow-indigo-600/25 flex items-center gap-1.5 transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/><circle cx="12" cy="12" r="3"/></svg>
+                <span class="hidden xl:inline">MCP Bridge (Hermes & Muse)</span>
+                <span class="xl:hidden">MCP</span>
+            </button>
+
+            <button id="btn-header-seed" title="Randomize Seed" class="h-8 sm:h-9 w-8 sm:w-9 rounded-xl border border-studio-border dark:border-studio-darkBorder bg-studio-bg dark:bg-studio-darkBg hover:bg-indigo-500/10 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01"/><path d="M10 14h.01"/><path d="M15 6h.01"/><path d="M18 9h.01"/></svg>
+            </button>
+
+            <!-- HDR Resolution Selector + Export .HDR -->
+            <div class="flex items-center rounded-xl border border-amber-500/40 bg-amber-500/10 overflow-hidden h-8 sm:h-9">
+                <select id="sel-hdr-res" class="hidden md:block bg-transparent text-[11px] font-mono font-semibold text-amber-700 dark:text-amber-300 px-2 h-full focus:outline-none cursor-pointer border-r border-amber-500/30">
+                    <option value="1024" class="bg-slate-900 text-white">1K</option>
+                    <option value="2048" selected class="bg-slate-900 text-white">2K</option>
+                </select>
+                <button id="btn-hdr" title="Export 32-bit Radiance .HDR (Blender / Godot / Three.js)" class="px-2.5 h-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1 transition-colors">
+                    <span>.HDR</span>
+                </button>
+            </div>
+
+            <button id="btn-png" title="Export 360° Equirectangular .PNG" class="hidden sm:flex h-9 px-2.5 rounded-xl border border-studio-border dark:border-studio-darkBorder bg-studio-bg dark:bg-studio-darkBg hover:bg-indigo-500/10 text-slate-700 dark:text-slate-200 text-xs font-semibold items-center transition-colors">
+                360° .PNG
+            </button>
+
+            <button id="btn-glb" title="Export SkyDome .GLB" class="h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white text-xs font-semibold shadow-sm flex items-center gap-1 transition-all">
+                <span>.GLB</span>
+            </button>
+
+            <button id="btn-theme" title="Toggle Theme" class="h-8 sm:h-9 w-8 sm:w-9 rounded-xl border border-studio-border dark:border-studio-darkBorder bg-studio-bg dark:bg-studio-darkBg text-slate-700 dark:text-amber-300 flex items-center justify-center transition-colors">
+                <svg id="icon-moon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                <svg id="icon-sun" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+            </button>
+
+            <button id="btn-toggle-right" class="lg:hidden h-8 w-8 rounded-lg border border-studio-border dark:border-studio-darkBorder flex items-center justify-center text-slate-600 dark:text-slate-300" title="Inspector">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- ==================== MAIN 3-PANE STUDIO WORKSPACE ==================== -->
+    <div class="flex-1 flex relative overflow-hidden min-h-0">
+
+        <!-- LEFT SIDEBAR: 24 WORLD & NUSANTARA SKY PRESETS -->
+        <aside id="left-sidebar" class="fixed lg:static inset-y-0 left-0 top-[52px] lg:top-0 z-20 w-72 xl:w-80 bg-white/95 dark:bg-studio-darkCard/95 backdrop-blur-xl border-r border-studio-border dark:border-studio-darkBorder flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+            <div class="p-3 border-b border-studio-border dark:border-studio-darkBorder space-y-2.5 shrink-0">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Sky & Horizon Presets</span>
+                    <span id="preset-count" class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">24</span>
+                </div>
+
+                <!-- Search -->
+                <div class="relative">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    <input id="preset-search" type="text" placeholder="Search 24 world skies..." class="w-full pl-8 pr-3 py-1.5 rounded-lg bg-studio-bg dark:bg-studio-darkBg border border-studio-border dark:border-studio-darkBorder text-xs focus:outline-none focus:border-indigo-500">
+                </div>
+
+                <!-- Category Pills -->
+                <div class="flex flex-wrap gap-1" id="category-filters">
+                    <button data-cat="All" class="cat-pill px-2 py-0.5 rounded-md text-[10px] font-semibold bg-indigo-500 text-white">All</button>
+                    <button data-cat="Nusantara" class="cat-pill px-2 py-0.5 rounded-md text-[10px] font-medium bg-studio-bg dark:bg-studio-darkBg text-slate-600 dark:text-slate-300 border border-studio-border dark:border-studio-darkBorder">Nusantara</button>
+                    <button data-cat="Day & Golden" class="cat-pill px-2 py-0.5 rounded-md text-[10px] font-medium bg-studio-bg dark:bg-studio-darkBg text-slate-600 dark:text-slate-300 border border-studio-border dark:border-studio-darkBorder">Day & Golden</button>
+                    <button data-cat="Night & Cosmic" class="cat-pill px-2 py-0.5 rounded-md text-[10px] font-medium bg-studio-bg dark:bg-studio-darkBg text-slate-600 dark:text-slate-300 border border-studio-border dark:border-studio-darkBorder">Night & Cosmic</button>
+                    <button data-cat="Storm & Moody" class="cat-pill px-2 py-0.5 rounded-md text-[10px] font-medium bg-studio-bg dark:bg-studio-darkBg text-slate-600 dark:text-slate-300 border border-studio-border dark:border-studio-darkBorder">Storm & Moody</button>
+                    <button data-cat="Fantasy & Sci-Fi" class="cat-pill px-2 py-0.5 rounded-md text-[10px] font-medium bg-studio-bg dark:bg-studio-darkBg text-slate-600 dark:text-slate-300 border border-studio-border dark:border-studio-darkBorder">Fantasy & Sci-Fi</button>
+                </div>
+            </div>
+
+            <!-- Scrollable Preset List -->
+            <div id="preset-list" class="flex-1 overflow-y-auto p-2 space-y-1.5"></div>
+        </aside>
+
+        <!-- CENTER: FULL-BLEED 3D SKY VIEWPORT -->
+        <main class="relative flex-1 min-w-0 h-full overflow-hidden">
+            <div id="viewport" class="w-full h-full"></div>
+
+            <!-- Top-Left Floating HUD: Active Preset & Sun Telemetry -->
+            <div class="absolute top-3 left-3 z-10 pointer-events-none">
+                <div class="pointer-events-auto bg-white/85 dark:bg-[#0e131f]/85 backdrop-blur-md border border-white/60 dark:border-slate-700/60 rounded-xl px-3.5 py-2 shadow-xl">
+                    <div class="flex items-center gap-2">
+                        <h1 id="hud-name" class="text-sm font-bold text-slate-900 dark:text-white leading-tight">Senja Jawa (Golden Hour)</h1>
+                        <span id="hud-cat" class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/30">Nusantara</span>
+                    </div>
+                    <div class="flex items-center gap-3 mt-1 font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                        <span>ELEV <strong id="hud-elev" class="text-amber-500">8°</strong></span>
+                        <span>AZIM <strong id="hud-azim" class="text-sky-400">210°</strong></span>
+                        <span>HORIZON <strong id="hud-sil" class="text-emerald-400">Volcanic</strong></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Floating Viewport Tools -->
+            <div class="absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+                <div class="pointer-events-auto flex flex-wrap items-center gap-1.5 bg-white/85 dark:bg-[#0e131f]/85 backdrop-blur-md border border-white/60 dark:border-slate-700/60 rounded-xl p-1 shadow-lg">
+                    <button id="btn-orbit" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-indigo-500/15 transition-colors">Auto-Orbit</button>
+                    <button id="btn-ibl" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 transition-colors">IBL Spheres</button>
+                    <button id="btn-water" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 transition-colors">Water Plane</button>
+                    <button id="btn-reset" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-indigo-500/15 transition-colors">Reset Cam</button>
+                </div>
+
+                <!-- FOV Quick Control -->
+                <div class="pointer-events-auto flex items-center gap-2 bg-white/85 dark:bg-[#0e131f]/85 backdrop-blur-md border border-white/60 dark:border-slate-700/60 rounded-xl px-3 py-1.5 shadow-lg">
+                    <span class="text-[10px] font-mono font-semibold text-slate-400">FOV</span>
+                    <input id="sl-fov" type="range" min="35" max="100" step="1" value="62" class="w-20">
+                    <span id="val-fov" class="text-[10px] font-mono font-semibold w-7 text-right">62°</span>
+                </div>
+            </div>
+        </main>
+
+        <!-- RIGHT SIDEBAR: ATMOSPHERE, CLOUDS & HORIZON INSPECTOR -->
+        <aside id="right-sidebar" class="fixed lg:static inset-y-0 right-0 top-[52px] lg:top-0 z-20 w-72 xl:w-80 bg-white/95 dark:bg-studio-darkCard/95 backdrop-blur-xl border-l border-studio-border dark:border-studio-darkBorder flex flex-col transform translate-x-full lg:translate-x-0 transition-transform duration-200">
+            <div class="px-3.5 py-2.5 border-b border-studio-border dark:border-studio-darkBorder flex items-center justify-between shrink-0">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Atmosphere Inspector</span>
+                <span class="text-[10px] font-mono text-slate-400">360° EQUIRECT</span>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-3.5 space-y-4">
+
+                <!-- Sun & Time -->
+                <div class="space-y-2.5">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-500 dark:text-indigo-400">Sun & Time</div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span class="text-slate-500 dark:text-slate-400">Sun Elevation</span><span id="val-elev" class="font-mono font-semibold">8°</span></div>
+                        <input id="sl-elev" type="range" min="-15" max="90" step="1" value="8">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span class="text-slate-500 dark:text-slate-400">Sun Azimuth</span><span id="val-azim" class="font-mono font-semibold">210°</span></div>
+                        <input id="sl-azim" type="range" min="0" max="360" step="1" value="210">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span class="text-slate-500 dark:text-slate-400">Sun Size</span><span id="val-sunSize" class="font-mono font-semibold">1.20</span></div>
+                        <input id="sl-sunSize" type="range" min="0.3" max="4.0" step="0.05" value="1.20">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span class="text-slate-500 dark:text-slate-400">Sun Intensity</span><span id="val-sunInt" class="font-mono font-semibold">1.40</span></div>
+                        <input id="sl-sunInt" type="range" min="0.0" max="3.0" step="0.05" value="1.40">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span class="text-slate-500 dark:text-slate-400">Exposure</span><span id="val-exp" class="font-mono font-semibold">1.05</span></div>
+                        <input id="sl-exp" type="range" min="0.4" max="2.2" step="0.05" value="1.05">
+                    </div>
+                </div>
+
+                <!-- Atmosphere & Horizon -->
+                <div class="space-y-2.5 pt-3 border-t border-studio-border dark:border-studio-darkBorder">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-500 dark:text-indigo-400">Atmosphere & Horizon</div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span class="text-slate-500 dark:text-slate-400">Rayleigh Scattering</span><span id="val-rayleigh" class="font-mono font-semibold">1.20</span></div>
+                        <input id="sl-rayleigh" type="range" min="0.1" max="3.0" step="0.05" value="1.20">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span class="text-slate-500 dark:text-slate-400">Mie Glow / Haze</span><span id="val-mie" class="font-mono font-semibold">0.85</span></div>
+                        <input id="sl-mie" type="range" min="0.0" max="2.5" step="0.05" value="0.85">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span class="text-slate-500 dark:text-slate-400">Horizon Fog Height</span><span id="val-fog" class="font-mono font-semibold">0.24</span></div>
+                        <input id="sl-fog" type="range" min="0.02" max="0.80" step="0.02" value="0.24">
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 pt-1">
+                        <div>
+                            <label class="text-[10px] text-slate-400 block mb-1">Zenith</label>
+                            <input id="col-zenith" type="color" value="#1e355c">
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-slate-400 block mb-1">Horizon</label>
+                            <input id="col-horizon" type="color" value="#f58a42">
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-slate-400 block mb-1">Ground</label>
+                            <input id="col-ground" type="color" value="#241c18">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-[11px] text-slate-500 dark:text-slate-400 block mb-1">360° Horizon Silhouette</label>
+                        <select id="sel-silhouette" class="w-full px-2.5 py-1.5 rounded-lg bg-studio-bg dark:bg-studio-darkBg border border-studio-border dark:border-studio-darkBorder text-xs focus:outline-none focus:border-indigo-500">
+                            <option value="0">None (Pure Horizon)</option>
+                            <option value="1">Rolling Mountains</option>
+                            <option value="2" selected>Volcanic Peaks</option>
+                            <option value="3">Tropical Treeline</option>
+                            <option value="4">Ocean Water</option>
+                            <option value="5">Urban Skyline</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Clouds -->
+                <div class="space-y-2.5 pt-3 border-t border-studio-border dark:border-studio-darkBorder">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-500 dark:text-indigo-400">Volumetric Clouds</div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span class="text-slate-500 dark:text-slate-400">Cloud Coverage</span><span id="val-cCov" class="font-mono font-semibold">0.48</span></div>
+                        <input id="sl-cCov" type="range" min="0.00" max="1.00" step="0.02" value="0.48">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span class="text-slate-500 dark:text-slate-400">Density / Softness</span><span id="val-cDen" class="font-mono font-semibold">0.72</span></div>
+                        <input id="sl-cDen" type="range" min="0.10" max="1.50" step="0.05" value="0.72">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span class="text-slate-500 dark:text-slate-400">Cloud Scale</span><span id="val-cScale" class="font-mono font-semibold">2.20</span></div>
+                        <input id="sl-cScale" type="range" min="0.80" max="5.00" step="0.10" value="2.20">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span class="text-slate-500 dark:text-slate-400">Wind Speed</span><span id="val-cWind" class="font-mono font-semibold">0.35</span></div>
+                        <input id="sl-cWind" type="range" min="0.00" max="2.00" step="0.05" value="0.35">
+                    </div>
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex-1">
+                            <label class="text-[10px] text-slate-400 block mb-1">Cloud Tint</label>
+                            <input id="col-cloud" type="color" value="#ffd2a6">
+                        </div>
+                        <label class="flex items-center gap-2 cursor-pointer pt-4">
+                            <input id="chk-cirrus" type="checkbox" checked class="w-4 h-4 accent-indigo-500 cursor-pointer">
+                            <span class="text-xs font-medium">High Cirrus</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Night & Specials -->
+                <div class="space-y-2.5 pt-3 border-t border-studio-border dark:border-studio-darkBorder">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-500 dark:text-indigo-400">Night & Specials</div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span class="text-slate-500 dark:text-slate-400">Star Intensity</span><span id="val-stars" class="font-mono font-semibold">0.20</span></div>
+                        <input id="sl-stars" type="range" min="0.00" max="2.00" step="0.05" value="0.20">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span class="text-slate-500 dark:text-slate-400">Milky Way Band</span><span id="val-milky" class="font-mono font-semibold">0.00</span></div>
+                        <input id="sl-milky" type="range" min="0.00" max="1.50" step="0.05" value="0.00">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span class="text-slate-500 dark:text-slate-400">Moon Glow</span><span id="val-moon" class="font-mono font-semibold">0.00</span></div>
+                        <input id="sl-moon" type="range" min="0.00" max="2.00" step="0.05" value="0.00">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span class="text-slate-500 dark:text-slate-400">Aurora Borealis</span><span id="val-aurora" class="font-mono font-semibold">0.00</span></div>
+                        <input id="sl-aurora" type="range" min="0.00" max="2.00" step="0.05" value="0.00">
+                    </div>
+                    <label class="flex items-center justify-between cursor-pointer bg-studio-bg dark:bg-studio-darkBg border border-studio-border dark:border-studio-darkBorder rounded-lg px-2.5 py-1.5">
+                        <span class="text-xs font-medium">Lightning Flashes (Storm)</span>
+                        <input id="chk-lightning" type="checkbox" class="w-4 h-4 accent-indigo-500 cursor-pointer">
+                    </label>
+                </div>
+
+            </div>
+
+            <!-- Inspector Footer -->
+            <div class="p-3 border-t border-studio-border dark:border-studio-darkBorder grid grid-cols-2 gap-2 shrink-0">
+                <button id="btn-export-recipe" class="py-2 px-2.5 rounded-lg bg-studio-bg dark:bg-studio-darkBg border border-studio-border dark:border-studio-darkBorder hover:border-indigo-500 text-[11px] font-semibold transition-colors">Copy JSON</button>
+                <button id="btn-sync-mcp" class="py-2 px-2.5 rounded-lg bg-indigo-600/15 border border-indigo-500/40 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-600/25 text-[11px] font-semibold transition-colors">Sync to MCP</button>
+            </div>
+        </aside>
+    </div>
+
+    <!-- ==================== MCP BRIDGE MODAL (HERMES & MUSE) ==================== -->
+    <div id="mcp-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-6">
+        <div class="w-full max-w-4xl max-h-[90vh] bg-white dark:bg-[#0f1420] border border-studio-border dark:border-slate-700/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+            <!-- Modal Header -->
+            <div class="px-5 py-3.5 border-b border-studio-border dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-indigo-500/20 border border-indigo-500/40 text-indigo-500 dark:text-indigo-400 flex items-center justify-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M2 12h2"/><path d="M20 12h2"/></svg>
+                    </div>
+                    <div>
+                        <h2 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-tight">Sky 3D MCP Bridge — Muse · Hermes · Claude · Codex</h2>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">Zero-dependency Node MCP Server (MIT, no npm install) · .HDR (RGBE), 360° .PNG & SkyDome .GLB</p>
+                    </div>
+                </div>
+                <button id="btn-close-mcp" class="h-8 w-8 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+
+            <!-- Modal Tabs -->
+            <div class="px-5 pt-2.5 border-b border-studio-border dark:border-slate-800 flex gap-1 overflow-x-auto shrink-0">
+                <button data-mcptab="server" class="mcp-tab-btn px-3.5 py-2 text-xs font-semibold border-b-2 border-indigo-500 text-indigo-600 dark:text-indigo-400 whitespace-nowrap">1. MCP Server (MIT)</button>
+                <button data-mcptab="muse" class="mcp-tab-btn px-3.5 py-2 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 whitespace-nowrap">2. Muse</button>
+                <button data-mcptab="hermes" class="mcp-tab-btn px-3.5 py-2 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 whitespace-nowrap">3. Hermes</button>
+                <button data-mcptab="claude" class="mcp-tab-btn px-3.5 py-2 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 whitespace-nowrap">4. Claude</button>
+                <button data-mcptab="codex" class="mcp-tab-btn px-3.5 py-2 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 whitespace-nowrap">5. Codex</button>
+                <button data-mcptab="sync" class="mcp-tab-btn px-3.5 py-2 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 whitespace-nowrap">6. Live Recipe Sync</button>
+            </div>
+
+            <!-- Modal Content -->
+            <div class="flex-1 overflow-y-auto p-5 space-y-4">
+
+                <!-- TAB 1: MCP SERVER -->
+                <div id="mcptab-server" class="mcp-panel space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-indigo-500/10 border border-indigo-500/25 rounded-xl p-3">
+                        <div class="text-xs text-slate-700 dark:text-slate-300">
+                            <strong>Setup Cepat:</strong> Simpan <code class="font-mono text-indigo-400">sky3d-mcp-server.mjs</code> (Node ≥ 18, <strong>tanpa npm install</strong> — zero-dependency, MIT), lalu daftarkan di client MCP Anda (tab Muse/Hermes/Claude/Codex). Server hanya menulis ke folder <code class="font-mono text-indigo-400">SKY3D_OUTPUT_DIR</code> dan tidak menimpa file tanpa <code class="font-mono">overwrite: true</code>. Repo: <a class="text-indigo-500 hover:underline" href="https://github.com/aryanara20/sky-3d-studio" target="_blank" rel="noopener">github.com/aryanara20/sky-3d-studio</a>. Menyediakan 4 tools: <code class="font-mono">list_sky_presets</code>, <code class="font-mono">generate_sky_hdr</code> (Radiance RGBE), <code class="font-mono">generate_sky_png</code>, dan <code class="font-mono">generate_skydome_glb</code>.
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button id="btn-dl-pkg" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold">Download package.json</button>
+                            <button id="btn-dl-server" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">Download sky3d-mcp-server.mjs</button>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-xs font-mono font-semibold text-slate-500">package.json</span>
+                            <button id="btn-copy-pkg" class="text-[11px] font-semibold text-indigo-500 hover:underline">Copy package.json</button>
+                        </div>
+                        <pre id="code-pkg" class="code-block p-3 rounded-xl bg-slate-950 text-emerald-300 text-[11px] font-mono overflow-x-auto border border-slate-800"></pre>
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-xs font-mono font-semibold text-slate-500">sky3d-mcp-server.mjs</span>
+                            <button id="btn-copy-server" class="text-[11px] font-semibold text-indigo-500 hover:underline">Copy Server Script</button>
+                        </div>
+                        <pre id="code-server" class="code-block p-3 rounded-xl bg-slate-950 text-slate-200 text-[11px] font-mono overflow-x-auto max-h-72 border border-slate-800"></pre>
+                    </div>
+                </div>
+
+                <!-- TAB 2: HERMES CONFIG -->
+                <div id="mcptab-hermes" class="mcp-panel hidden space-y-4">
+                    <p class="text-xs text-slate-600 dark:text-slate-300">
+                        Tambahkan konfigurasi ini ke <code class="font-mono text-indigo-400">~/.hermes/config.yaml</code> (atau JSON config Hermes Agent Anda) agar Hermes bisa langsung men-generate file langit <code class="font-mono">.hdr</code>, <code class="font-mono">.png</code>, dan <code class="font-mono">.glb</code> ke project Blender/Godot/Three.js Anda.
+                    </p>
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-xs font-mono font-semibold text-slate-500">~/.hermes/config.yaml</span>
+                            <button id="btn-copy-hermes-yaml" class="text-[11px] font-semibold text-indigo-500 hover:underline">Copy YAML</button>
+                        </div>
+                        <pre id="code-hermes-yaml" class="code-block p-3 rounded-xl bg-slate-950 text-amber-200 text-[11px] font-mono overflow-x-auto border border-slate-800"></pre>
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-xs font-mono font-semibold text-slate-500">Hermes JSON Format</span>
+                            <button id="btn-copy-hermes-json" class="text-[11px] font-semibold text-indigo-500 hover:underline">Copy JSON</button>
+                        </div>
+                        <pre id="code-hermes-json" class="code-block p-3 rounded-xl bg-slate-950 text-sky-300 text-[11px] font-mono overflow-x-auto border border-slate-800"></pre>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-500/25 space-y-1.5">
+                        <div class="text-xs font-bold text-indigo-600 dark:text-indigo-400">Contoh Prompt di Hermes Agent:</div>
+                        <ul class="text-xs text-slate-700 dark:text-slate-300 list-disc pl-4 space-y-1">
+                            <li><em>"Buatkan HDRI langit Senja Jawa format .hdr untuk World Environment Godot 4 di assets/sky/senja_jawa.hdr"</em></li>
+                            <li><em>"Generate SkyDome .glb untuk preset Arctic Aurora Borealis ke public/models/aurora_sky.glb"</em></li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- TAB 3: MUSE CONFIG -->
+                <div id="mcptab-muse" class="mcp-panel hidden space-y-4">
+                    <p class="text-xs text-slate-600 dark:text-slate-300">
+                        Salin konfigurasi <code class="font-mono text-indigo-400">mcp.json</code> ini ke <strong>Muse</strong> sebagai entri <code class="font-mono">stdio</code> lokal. Ganti kedua placeholder path absolut; <code class="font-mono">SKY3D_OUTPUT_DIR</code> adalah satu-satunya folder yang boleh ditulis server.
+                    </p>
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-xs font-mono font-semibold text-slate-500">mcp.json (Muse Stdio)</span>
+                            <button id="btn-copy-muse-json" class="text-[11px] font-semibold text-indigo-500 hover:underline">Copy mcp.json</button>
+                        </div>
+                        <pre id="code-muse-json" class="code-block p-3 rounded-xl bg-slate-950 text-emerald-300 text-[11px] font-mono overflow-x-auto border border-slate-800"></pre>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-500/25 space-y-1.5">
+                        <div class="text-xs font-bold text-indigo-600 dark:text-indigo-400">Contoh Prompt di Muse:</div>
+                        <ul class="text-xs text-slate-700 dark:text-slate-300 list-disc pl-4 space-y-1">
+                            <li><em>"List preset langit Nusantara, lalu generate Senja Jawa sebagai .hdr 2048 ke assets/sky/senja_jawa.hdr"</em></li>
+                            <li><em>"Buatkan SkyDome .glb Malam Desa &amp; Bintang untuk scene Godot saya"</em></li>
+                        </ul>
+                    </div>
+                </div>
+
+                                <!-- TAB 4: CLAUDE CONFIG -->
+                <div id="mcptab-claude" class="mcp-panel hidden space-y-4">
+                    <p class="text-xs text-slate-600 dark:text-slate-300">
+                        <strong>Claude Code:</strong> jalankan perintah ini sekali, atau commit <code class="font-mono text-indigo-400">.mcp.json</code> di root project. <strong>Claude Desktop:</strong> Settings → Developer → Edit Config, tempel JSON Desktop, lalu quit &amp; buka ulang aplikasinya. Ganti kedua placeholder path absolut.
+                    </p>
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-xs font-mono font-semibold text-slate-500">Claude Code CLI</span>
+                            <button id="btn-copy-claude-cmd" class="text-[11px] font-semibold text-indigo-500 hover:underline">Copy Command</button>
+                        </div>
+                        <pre id="code-claude-cmd" class="code-block p-3 rounded-xl bg-slate-950 text-emerald-300 text-[11px] font-mono overflow-x-auto border border-slate-800"></pre>
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-xs font-mono font-semibold text-slate-500">.mcp.json (Claude Code project)</span>
+                            <button id="btn-copy-claude-json" class="text-[11px] font-semibold text-indigo-500 hover:underline">Copy .mcp.json</button>
+                        </div>
+                        <pre id="code-claude-json" class="code-block p-3 rounded-xl bg-slate-950 text-sky-300 text-[11px] font-mono overflow-x-auto border border-slate-800"></pre>
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-xs font-mono font-semibold text-slate-500">claude_desktop_config.json (Claude Desktop)</span>
+                            <button id="btn-copy-claude-desktop" class="text-[11px] font-semibold text-indigo-500 hover:underline">Copy Desktop JSON</button>
+                        </div>
+                        <pre id="code-claude-desktop" class="code-block p-3 rounded-xl bg-slate-950 text-amber-200 text-[11px] font-mono overflow-x-auto border border-slate-800"></pre>
+                    </div>
+                </div>
+
+                <!-- TAB 5: CODEX CONFIG -->
+                <div id="mcptab-codex" class="mcp-panel hidden space-y-4">
+                    <p class="text-xs text-slate-600 dark:text-slate-300">
+                        <strong>Codex:</strong> jalankan perintah ini sekali, atau tambahkan blok TOML ke <code class="font-mono text-indigo-400">~/.codex/config.toml</code> (semua project) / <code class="font-mono text-indigo-400">.codex/config.toml</code> (project tepercaya). CLI, ekstensi IDE, dan aplikasi desktop berbagi konfigurasi yang sama. Ganti kedua placeholder path absolut.
+                    </p>
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-xs font-mono font-semibold text-slate-500">Muse</span>
+                            <button id="btn-copy-codex-cmd" class="text-[11px] font-semibold text-indigo-500 hover:underline">Copy Command</button>
+                        </div>
+                        <pre id="code-codex-cmd" class="code-block p-3 rounded-xl bg-slate-950 text-emerald-300 text-[11px] font-mono overflow-x-auto border border-slate-800"></pre>
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-xs font-mono font-semibold text-slate-500">~/.codex/config.toml</span>
+                            <button id="btn-copy-codex-toml" class="text-[11px] font-semibold text-indigo-500 hover:underline">Copy TOML</button>
+                        </div>
+                        <pre id="code-codex-toml" class="code-block p-3 rounded-xl bg-slate-950 text-pink-300 text-[11px] font-mono overflow-x-auto border border-slate-800"></pre>
+                    </div>
+                </div>
+
+                <!-- TAB 6: LIVE RECIPE SYNC -->
+                <div id="mcptab-sync" class="mcp-panel hidden space-y-4">
+                    <p class="text-xs text-slate-600 dark:text-slate-300">
+                        Salin <strong>Live Sky Recipe JSON</strong> atau <strong>MCP Tool Call Payload</strong> dari viewport saat ini untuk Muse / Hermes / Claude / Codex, atau tempel JSON dari agen AI untuk langsung memuatnya ke 3D Studio.
+                    </p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold text-slate-500">Live Sky Recipe JSON</span>
+                                <div class="flex gap-2">
+                                    <button id="btn-copy-live-json" class="text-[11px] font-semibold text-indigo-500 hover:underline">Copy JSON</button>
+                                    <button id="btn-load-live-json" class="text-[11px] font-semibold text-emerald-500 hover:underline">Apply / Load</button>
+                                </div>
+                            </div>
+                            <textarea id="textarea-live-json" rows="12" class="code-block w-full p-3 rounded-xl bg-slate-950 text-emerald-300 text-[11px] font-mono border border-slate-800 focus:outline-none focus:border-indigo-500"></textarea>
+                        </div>
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold text-slate-500">MCP Tool Call Payload</span>
+                                <button id="btn-copy-tool-call" class="text-[11px] font-semibold text-indigo-500 hover:underline">Copy MCP Call</button>
+                            </div>
+                            <pre id="code-tool-call" class="code-block p-3 rounded-xl bg-slate-950 text-sky-300 text-[11px] font-mono overflow-x-auto h-[230px] border border-slate-800"></pre>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-3 transition-all duration-300 bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-4 py-2 rounded-full shadow-xl text-xs font-semibold flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-indigo-400 dark:bg-indigo-600"></span>
+        <span id="toast-msg">Done!</span>
+    </div>
+
+    <!-- ==================== MAIN THREE.JS ATMOSPHERIC SHADER ENGINE ==================== -->
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+
+        // =========================================================================
+        // 1. 24 GLOBAL & NUSANTARA SKY / HORIZON PRESETS
+        // =========================================================================
+        const SILHOUETTE_NAMES = ['Pure', 'Mountains', 'Volcanic', 'Treeline', 'Ocean', 'Skyline'];
+
+        const SKY_PRESETS = [
+            // --- NUSANTARA (7) ---
+            { id: 'senja_jawa', name: 'Senja Jawa (Golden Hour)', category: 'Nusantara', elev: 8, azim: 210, sunSize: 1.3, sunInt: 1.5, exp: 1.05, rayleigh: 1.2, mie: 0.95, fog: 0.24, zenith: '#1d345c', horizon: '#f58a42', ground: '#241b16', cCov: 0.48, cDen: 0.72, cScale: 2.2, cWind: 0.35, cTint: '#ffd0a1', cirrus: true, stars: 0.15, milky: 0.0, moon: 0.0, aurora: 0.0, lightning: false, sil: 2, twin: false },
+            { id: 'pagi_kabut_merapi', name: 'Pagi Kabut Merapi', category: 'Nusantara', elev: 14, azim: 115, sunSize: 1.1, sunInt: 1.2, exp: 1.0, rayleigh: 0.9, mie: 1.1, fog: 0.44, zenith: '#4c7ba6', horizon: '#e8d7c3', ground: '#2a332d', cCov: 0.52, cDen: 0.65, cScale: 1.9, cWind: 0.25, cTint: '#fff2e3', cirrus: true, stars: 0.0, milky: 0.0, moon: 0.0, aurora: 0.0, lightning: false, sil: 2, twin: false },
+            { id: 'sunrise_bromo', name: 'Sunrise Penanjakan Bromo', category: 'Nusantara', elev: 3, azim: 95, sunSize: 1.4, sunInt: 1.6, exp: 1.05, rayleigh: 1.35, mie: 1.2, fog: 0.30, zenith: '#1a2347', horizon: '#ff6f42', ground: '#1c181a', cCov: 0.38, cDen: 0.68, cScale: 2.5, cWind: 0.30, cTint: '#ffb28a', cirrus: true, stars: 0.35, milky: 0.1, moon: 0.0, aurora: 0.0, lightning: false, sil: 2, twin: false },
+            { id: 'sunset_bali', name: 'Sunset Pantai Bali', category: 'Nusantara', elev: 5, azim: 255, sunSize: 1.6, sunInt: 1.7, exp: 1.08, rayleigh: 1.25, mie: 1.1, fog: 0.22, zenith: '#2d2859', horizon: '#ff6e54', ground: '#1a2233', cCov: 0.44, cDen: 0.70, cScale: 2.1, cWind: 0.40, cTint: '#ffc29e', cirrus: true, stars: 0.2, milky: 0.0, moon: 0.0, aurora: 0.0, lightning: false, sil: 4, twin: false },
+            { id: 'siang_tropis', name: 'Siang Tropis Cerah', category: 'Nusantara', elev: 64, azim: 180, sunSize: 0.9, sunInt: 1.6, exp: 1.0, rayleigh: 1.1, mie: 0.35, fog: 0.16, zenith: '#0e5bc4', horizon: '#9cd7f7', ground: '#2a4526', cCov: 0.42, cDen: 0.85, cScale: 2.4, cWind: 0.45, cTint: '#ffffff', cirrus: true, stars: 0.0, milky: 0.0, moon: 0.0, aurora: 0.0, lightning: false, sil: 3, twin: false },
+            { id: 'mendung_hujan', name: 'Mendung Hujan Sore', category: 'Nusantara', elev: 18, azim: 200, sunSize: 0.6, sunInt: 0.35, exp: 0.92, rayleigh: 0.5, mie: 0.4, fog: 0.42, zenith: '#2e3845', horizon: '#6f7b87', ground: '#1c2420', cCov: 0.88, cDen: 1.15, cScale: 1.8, cWind: 0.75, cTint: '#9aa5b0', cirrus: false, stars: 0.0, milky: 0.0, moon: 0.0, aurora: 0.0, lightning: false, sil: 3, twin: false },
+            { id: 'malam_desa', name: 'Malam Desa & Bintang', category: 'Nusantara', elev: -12, azim: 180, sunSize: 0.5, sunInt: 0.05, exp: 1.15, rayleigh: 0.8, mie: 0.15, fog: 0.20, zenith: '#050914', horizon: '#14233b', ground: '#0a0f0c', cCov: 0.18, cDen: 0.5, cScale: 2.4, cWind: 0.20, cTint: '#4b6285', cirrus: false, stars: 1.45, milky: 0.85, moon: 1.1, aurora: 0.0, lightning: false, sil: 3, twin: false },
+
+            // --- DAY & GOLDEN (6) ---
+            { id: 'alpine_noon', name: 'Alpine Clear Noon', category: 'Day & Golden', elev: 55, azim: 165, sunSize: 0.85, sunInt: 1.65, exp: 1.0, rayleigh: 1.3, mie: 0.25, fog: 0.14, zenith: '#0b4499', horizon: '#9acbf0', ground: '#2e3836', cCov: 0.26, cDen: 0.75, cScale: 2.6, cWind: 0.30, cTint: '#ffffff', cirrus: true, stars: 0.0, milky: 0.0, moon: 0.0, aurora: 0.0, lightning: false, sil: 1, twin: false },
+            { id: 'mediterranean', name: 'Mediterranean Azure', category: 'Day & Golden', elev: 44, azim: 195, sunSize: 1.0, sunInt: 1.55, exp: 1.02, rayleigh: 1.25, mie: 0.45, fog: 0.18, zenith: '#1261ba', horizon: '#b5e2f7', ground: '#1a3b52', cCov: 0.20, cDen: 0.65, cScale: 2.8, cWind: 0.25, cTint: '#fffaf0', cirrus: true, stars: 0.0, milky: 0.0, moon: 0.0, aurora: 0.0, lightning: false, sil: 4, twin: false },
+            { id: 'sahara_haze', name: 'Sahara Heat Haze', category: 'Day & Golden', elev: 32, azim: 220, sunSize: 1.5, sunInt: 1.6, exp: 1.05, rayleigh: 0.7, mie: 1.65, fog: 0.45, zenith: '#5785b0', horizon: '#e8c08e', ground: '#594127', cCov: 0.12, cDen: 0.45, cScale: 3.0, cWind: 0.40, cTint: '#ffe3bd', cirrus: true, stars: 0.0, milky: 0.0, moon: 0.0, aurora: 0.0, lightning: false, sil: 1, twin: false },
+            { id: 'tokyo_dawn', name: 'Tokyo Pastel Dawn', category: 'Day & Golden', elev: 6, azim: 100, sunSize: 1.2, sunInt: 1.25, exp: 1.05, rayleigh: 1.1, mie: 0.85, fog: 0.26, zenith: '#445e96', horizon: '#f5b0c6', ground: '#1c1d2b', cCov: 0.35, cDen: 0.62, cScale: 2.3, cWind: 0.28, cTint: '#ffe0eb', cirrus: true, stars: 0.1, milky: 0.0, moon: 0.0, aurora: 0.0, lightning: false, sil: 5, twin: false },
+            { id: 'nordic_dusk', name: 'Nordic Pink Dusk', category: 'Day & Golden', elev: 2, azim: 290, sunSize: 1.1, sunInt: 1.1, exp: 1.05, rayleigh: 1.2, mie: 0.75, fog: 0.28, zenith: '#223154', horizon: '#e089a0', ground: '#1a2029', cCov: 0.45, cDen: 0.65, cScale: 2.1, cWind: 0.22, cTint: '#f7c1d2', cirrus: true, stars: 0.35, milky: 0.0, moon: 0.3, aurora: 0.0, lightning: false, sil: 1, twin: false },
+            { id: 'studio_softbox', name: 'Overcast Studio Softbox', category: 'Day & Golden', elev: 45, azim: 180, sunSize: 2.5, sunInt: 0.55, exp: 1.0, rayleigh: 0.4, mie: 0.3, fog: 0.35, zenith: '#8f9ba8', horizon: '#cfd7e0', ground: '#4a5057', cCov: 0.85, cDen: 0.55, cScale: 1.5, cWind: 0.15, cTint: '#eef2f7', cirrus: false, stars: 0.0, milky: 0.0, moon: 0.0, aurora: 0.0, lightning: false, sil: 0, twin: false },
+
+            // --- NIGHT & COSMIC (4) ---
+            { id: 'milky_way', name: 'Milky Way Desert Night', category: 'Night & Cosmic', elev: -15, azim: 180, sunSize: 0.4, sunInt: 0.0, exp: 1.2, rayleigh: 0.6, mie: 0.1, fog: 0.15, zenith: '#03060f', horizon: '#0d192e', ground: '#0d0a08', cCov: 0.08, cDen: 0.4, cScale: 2.5, cWind: 0.15, cTint: '#3b4e6b', cirrus: false, stars: 1.9, milky: 1.4, moon: 0.25, aurora: 0.0, lightning: false, sil: 1, twin: false },
+            { id: 'arctic_aurora', name: 'Arctic Aurora Borealis', category: 'Night & Cosmic', elev: -14, azim: 180, sunSize: 0.4, sunInt: 0.0, exp: 1.18, rayleigh: 0.7, mie: 0.15, fog: 0.18, zenith: '#040a14', horizon: '#102936', ground: '#0b141c', cCov: 0.12, cDen: 0.45, cScale: 2.4, cWind: 0.25, cTint: '#4f857b', cirrus: false, stars: 1.5, milky: 0.45, moon: 0.4, aurora: 1.65, lightning: false, sil: 1, twin: false },
+            { id: 'blood_moon', name: 'Blood Moon Eclipse', category: 'Night & Cosmic', elev: -10, azim: 205, sunSize: 0.6, sunInt: 0.05, exp: 1.15, rayleigh: 0.9, mie: 0.3, fog: 0.22, zenith: '#0d060a', horizon: '#45141c', ground: '#12080a', cCov: 0.32, cDen: 0.65, cScale: 2.2, cWind: 0.30, cTint: '#8c3b42', cirrus: false, stars: 1.25, milky: 0.3, moon: 1.85, aurora: 0.0, lightning: false, sil: 2, twin: false },
+            { id: 'blue_hour', name: 'Blue Hour Twilight', category: 'Night & Cosmic', elev: -3, azim: 245, sunSize: 0.8, sunInt: 0.4, exp: 1.08, rayleigh: 1.4, mie: 0.45, fog: 0.22, zenith: '#0c1b42', horizon: '#3c68a8', ground: '#101624', cCov: 0.35, cDen: 0.60, cScale: 2.3, cWind: 0.22, cTint: '#87a8d9', cirrus: true, stars: 0.65, milky: 0.15, moon: 0.7, aurora: 0.0, lightning: false, sil: 5, twin: false },
+
+            // --- STORM & MOODY (3) ---
+            { id: 'monsoon_storm', name: 'Monsoon Supercell (Lightning)', category: 'Storm & Moody', elev: 10, azim: 190, sunSize: 0.6, sunInt: 0.25, exp: 0.95, rayleigh: 0.5, mie: 0.5, fog: 0.36, zenith: '#151c26', horizon: '#3d4d59', ground: '#111717', cCov: 0.94, cDen: 1.35, cScale: 1.7, cWind: 1.25, cTint: '#627382', cirrus: false, stars: 0.0, milky: 0.0, moon: 0.0, aurora: 0.0, lightning: true, sil: 4, twin: false },
+            { id: 'volcanic_ash', name: 'Volcanic Ash & Ember', category: 'Storm & Moody', elev: 12, azim: 215, sunSize: 1.3, sunInt: 0.85, exp: 0.98, rayleigh: 0.6, mie: 1.4, fog: 0.40, zenith: '#1c1716', horizon: '#9e3e1c', ground: '#1a1210', cCov: 0.78, cDen: 1.20, cScale: 1.9, cWind: 0.85, cTint: '#b85c39', cirrus: false, stars: 0.0, milky: 0.0, moon: 0.0, aurora: 0.0, lightning: true, sil: 2, twin: false },
+            { id: 'foggy_morning', name: 'Foggy Silent Morning', category: 'Storm & Moody', elev: 15, azim: 110, sunSize: 1.6, sunInt: 0.75, exp: 1.0, rayleigh: 0.5, mie: 1.2, fog: 0.65, zenith: '#7d8c99', horizon: '#d6dde3', ground: '#37403e', cCov: 0.65, cDen: 0.55, cScale: 1.8, cWind: 0.15, cTint: '#e3e8ed', cirrus: false, stars: 0.0, milky: 0.0, moon: 0.0, aurora: 0.0, lightning: false, sil: 3, twin: false },
+
+            // --- FANTASY & SCI-FI (4) ---
+            { id: 'cyberpunk_neon', name: 'Cyberpunk Neon Horizon', category: 'Fantasy & Sci-Fi', elev: -2, azim: 230, sunSize: 1.5, sunInt: 0.9, exp: 1.12, rayleigh: 1.0, mie: 1.1, fog: 0.32, zenith: '#120b2e', horizon: '#ff2a85', ground: '#0c081a', cCov: 0.45, cDen: 0.80, cScale: 2.2, cWind: 0.55, cTint: '#00e5ff', cirrus: true, stars: 0.75, milky: 0.35, moon: 0.0, aurora: 0.4, lightning: false, sil: 5, twin: false },
+            { id: 'martian_dust', name: 'Martian Dust Sky', category: 'Fantasy & Sci-Fi', elev: 24, azim: 195, sunSize: 0.65, sunInt: 1.1, exp: 1.02, rayleigh: 0.6, mie: 1.55, fog: 0.46, zenith: '#6e3a28', horizon: '#d98a5b', ground: '#4a2417', cCov: 0.25, cDen: 0.45, cScale: 2.6, cWind: 0.65, cTint: '#e8a47b', cirrus: true, stars: 0.1, milky: 0.0, moon: 0.0, aurora: 0.0, lightning: false, sil: 1, twin: false },
+            { id: 'magenta_rift', name: 'Magenta Rift (HD-2D Fantasy)', category: 'Fantasy & Sci-Fi', elev: 12, azim: 175, sunSize: 1.4, sunInt: 1.25, exp: 1.08, rayleigh: 1.1, mie: 0.9, fog: 0.28, zenith: '#1f1147', horizon: '#d946ef', ground: '#150d26', cCov: 0.50, cDen: 0.75, cScale: 2.1, cWind: 0.40, cTint: '#f5b8ff', cirrus: true, stars: 0.95, milky: 0.9, moon: 0.8, aurora: 0.85, lightning: false, sil: 1, twin: false },
+            { id: 'twin_sun_desert', name: 'Twin-Sun Alien Desert', category: 'Fantasy & Sci-Fi', elev: 16, azim: 215, sunSize: 1.5, sunInt: 1.6, exp: 1.05, rayleigh: 0.95, mie: 1.25, fog: 0.30, zenith: '#2c5478', horizon: '#f0a860', ground: '#4d321c', cCov: 0.22, cDen: 0.55, cScale: 2.5, cWind: 0.35, cTint: '#ffe0b5', cirrus: true, stars: 0.05, milky: 0.0, moon: 0.0, aurora: 0.0, lightning: false, sil: 1, twin: true }
+        ];
+
+        // =========================================================================
+        // 2. STATE & UNIFORMS
+        // =========================================================================
+        const state = {
+            presetId: 'senja_jawa',
+            seed: 4281,
+            elev: 8, azim: 210, sunSize: 1.3, sunInt: 1.5, exp: 1.05,
+            rayleigh: 1.2, mie: 0.95, fog: 0.24,
+            zenith: '#1d345c', horizon: '#f58a42', ground: '#241b16',
+            cCov: 0.48, cDen: 0.72, cScale: 2.2, cWind: 0.35, cTint: '#ffd0a1', cirrus: true,
+            stars: 0.15, milky: 0.0, moon: 0.0, aurora: 0.0, lightning: false,
+            sil: 2, twin: false,
+            fov: 62, showIBL: true, showWater: true, autoOrbit: false, darkMode: true
+        };
+
+        const skyUniforms = {
+            uTime: { value: 0 },
+            uSeed: { value: state.seed },
+            uSunDir: { value: new THREE.Vector3(0, 0.2, -1) },
+            uSunSize: { value: state.sunSize },
+            uSunInt: { value: state.sunInt },
+            uExposure: { value: state.exp },
+            uRayleigh: { value: state.rayleigh },
+            uMie: { value: state.mie },
+            uFogHeight: { value: state.fog },
+            uZenith: { value: new THREE.Color(state.zenith) },
+            uHorizon: { value: new THREE.Color(state.horizon) },
+            uGround: { value: new THREE.Color(state.ground) },
+            uCloudCov: { value: state.cCov },
+            uCloudDen: { value: state.cDen },
+            uCloudScale: { value: state.cScale },
+            uCloudWind: { value: state.cWind },
+            uCloudTint: { value: new THREE.Color(state.cTint) },
+            uCirrus: { value: 1.0 },
+            uStars: { value: state.stars },
+            uMilkyWay: { value: state.milky },
+            uMoonGlow: { value: state.moon },
+            uAurora: { value: state.aurora },
+            uLightning: { value: 0.0 },
+            uSilhouette: { value: state.sil },
+            uTwinSun: { value: 0.0 },
+            uExportMode: { value: 0 } // 0 = Live ToneMapped, 1 = HDR RGBE Encoded, 2 = Equirect LDR
+        };
+
+        // =========================================================================
+        // 3. GLSL PROCEDURAL SKY, CLOUDS, NIGHT, AURORA & HORIZON SHADER
+        // =========================================================================
+        const SKY_CORE_GLSL = `
+            precision highp float;
+            uniform float uTime;
+            uniform float uSeed;
+            uniform vec3 uSunDir;
+            uniform float uSunSize;
+            uniform float uSunInt;
+            uniform float uExposure;
+            uniform float uRayleigh;
+            uniform float uMie;
+            uniform float uFogHeight;
+            uniform vec3 uZenith;
+            uniform vec3 uHorizon;
+            uniform vec3 uGround;
+            uniform float uCloudCov;
+            uniform float uCloudDen;
+            uniform float uCloudScale;
+            uniform float uCloudWind;
+            uniform vec3 uCloudTint;
+            uniform float uCirrus;
+            uniform float uStars;
+            uniform float uMilkyWay;
+            uniform float uMoonGlow;
+            uniform float uAurora;
+            uniform float uLightning;
+            uniform float uSilhouette;
+            uniform float uTwinSun;
+            uniform int uExportMode;
+
+            float hash12(vec2 p) {
+                vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+                p3 += dot(p3, p3.yzx + 33.33);
+                return fract((p3.x + p3.y) * p3.z);
+            }
+            float hash13(vec3 p3) {
+                p3 = fract(p3 * 0.1031);
+                p3 += dot(p3, p3.zyx + 31.32);
+                return fract((p3.x + p3.y) * p3.z);
+            }
+            float noise2(vec2 p) {
+                vec2 i = floor(p); vec2 f = fract(p);
+                vec2 u = f * f * (3.0 - 2.0 * f);
+                return mix(
+                    mix(hash12(i + vec2(0.0,0.0)), hash12(i + vec2(1.0,0.0)), u.x),
+                    mix(hash12(i + vec2(0.0,1.0)), hash12(i + vec2(1.0,1.0)), u.x),
+                    u.y
+                );
+            }
+            float fbm(vec2 p) {
+                float v = 0.0; float a = 0.5;
+                mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+                for (int i = 0; i < 5; i++) {
+                    v += a * noise2(p);
+                    p = rot * p * 2.03 + vec2(1.7, 9.2);
+                    a *= 0.5;
+                }
+                return v;
+            }
+
+            // Encode linear HDR RGB into Radiance 32-bit RGBE (stored in 0..1 RGBA)
+            vec4 encodeRGBE(vec3 rgb) {
+                float v = max(rgb.r, max(rgb.g, rgb.b));
+                if (v < 1e-32) return vec4(0.0);
+                float e = ceil(log2(v));
+                float scale = exp2(-e);
+                vec3 mant = clamp(rgb * scale, 0.0, 1.0);
+                return vec4(mant, clamp((e + 128.0) / 255.0, 0.0, 1.0));
+            }
+
+            vec3 evalSky(vec3 dir) {
+                vec3 d = normalize(dir);
+                float y = d.y;
+                float seedOff = mod(uSeed * 0.173, 100.0);
+
+                // 1. Base Rayleigh + Horizon Gradient
+                float hGrad = pow(clamp(max(y, 0.0), 0.0, 1.0), 0.45 / max(0.2, uRayleigh * 0.65));
+                vec3 sky = mix(uHorizon, uZenith, hGrad);
+
+                // Horizon haze band
+                float haze = exp(-abs(y) / max(0.03, uFogHeight * 0.65));
+                sky = mix(sky, uHorizon * (0.95 + uMie * 0.2), haze * 0.72);
+
+                // 2. Sun & Mie Forward Scattering
+                vec3 sDir = normalize(uSunDir);
+                float sunDot = max(dot(d, sDir), 0.0);
+                float mieHalo = pow(sunDot, 6.0) * 0.45 * uMie + pow(sunDot, 48.0) * 0.75 * uMie;
+                vec3 sunColor = mix(uHorizon * 1.4 + vec3(0.4, 0.2, 0.05), vec3(1.0, 0.97, 0.92), clamp(sDir.y * 2.5, 0.0, 1.0));
+                sky += sunColor * mieHalo * uSunInt;
+
+                // Crisp Sun Disc
+                float sunRad = 0.018 * uSunSize;
+                float sunDisc = smoothstep(cos(sunRad * 1.5), cos(sunRad * 0.7), dot(d, sDir));
+                sky += sunColor * sunDisc * 6.0 * uSunInt * smoothstep(-0.08, 0.04, y);
+
+                // Optional Twin Sun (Sci-Fi Preset)
+                if (uTwinSun > 0.5) {
+                    vec3 sDir2 = normalize(sDir + vec3(0.18, 0.09, 0.05));
+                    float sd2 = smoothstep(cos(sunRad * 1.1), cos(sunRad * 0.5), dot(d, sDir2));
+                    sky += vec3(1.0, 0.65, 0.35) * (sd2 * 4.5 + pow(max(dot(d, sDir2), 0.0), 32.0) * 0.6) * uSunInt;
+                }
+
+                // 3. Night Sky: Stars, Milky Way, Moon, Aurora
+                float nightMask = smoothstep(-0.02, 0.18, y);
+                if (uStars > 0.01 && y > 0.0) {
+                    vec3 starCell = floor(d * 240.0);
+                    float st = hash13(starCell + seedOff);
+                    if (st > 0.992) {
+                        float twinkle = 0.7 + 0.3 * sin(uTime * 3.0 + st * 400.0);
+                        float b = pow((st - 0.992) / 0.008, 2.0) * uStars * twinkle * nightMask;
+                        sky += mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.9, 0.75), fract(st * 91.0)) * b * 2.2;
+                    }
+                }
+                if (uMilkyWay > 0.01 && y > 0.0) {
+                    float gal = exp(-pow(abs(d.x * 0.65 + d.y * 0.55 - d.z * 0.45) * 4.2, 2.0));
+                    float dust = fbm(d.xz / (y + 0.35) * 3.5 + seedOff);
+                    sky += vec3(0.32, 0.42, 0.68) * gal * dust * uMilkyWay * 0.65 * nightMask;
+                }
+                if (uMoonGlow > 0.01 && y > -0.05) {
+                    vec3 mDir = normalize(vec3(-sDir.x, max(0.28, abs(sDir.y) + 0.25), -sDir.z));
+                    float md = max(dot(d, mDir), 0.0);
+                    float mDisc = smoothstep(0.9982, 0.9992, md);
+                    sky += vec3(0.85, 0.92, 1.0) * (mDisc * 2.8 + pow(md, 24.0) * 0.45) * uMoonGlow;
+                }
+                if (uAurora > 0.01 && y > 0.02) {
+                    vec2 aUV = d.xz / (y + 0.18) * 1.4;
+                    float wave = sin(aUV.x * 2.5 + uTime * 0.35 + fbm(aUV + uTime * 0.08) * 4.0);
+                    float curtain = smoothstep(0.25, 0.95, wave * 0.5 + 0.5) * exp(-abs(y - 0.28) * 4.2);
+                    vec3 aurCol = mix(vec3(0.05, 0.95, 0.52), vec3(0.45, 0.22, 0.95), smoothstep(0.15, 0.55, y));
+                    sky += aurCol * curtain * uAurora * 0.85;
+                }
+
+                // 4. Dual-Layer Procedural FBM Volumetric-Style Clouds
+                if (y > 0.01 && uCloudCov > 0.01) {
+                    vec2 cUV = d.xz / (y + 0.14) * uCloudScale + vec2(uTime * uCloudWind * 0.06 + seedOff, uTime * uCloudWind * 0.02);
+                    float cBase = fbm(cUV);
+                    float cDetail = fbm(cUV * 2.4 - vec2(uTime * uCloudWind * 0.03, 0.0));
+                    float cField = cBase * 0.72 + cDetail * 0.28;
+                    float thresh = mix(0.82, 0.22, uCloudCov);
+                    float cloudAlpha = smoothstep(thresh, thresh + 0.32 / max(0.25, uCloudDen), cField);
+                    cloudAlpha *= smoothstep(0.01, 0.16, y); // fade at horizon
+
+                    // Silver-lining & sun-facing shading
+                    float silver = pow(sunDot, 5.0) * 0.9 * (1.0 - cloudAlpha * 0.5);
+                    vec3 cLit = uCloudTint * (0.85 + 0.55 * uSunInt) + sunColor * silver;
+                    vec3 cDark = mix(uZenith, uHorizon, 0.45) * 0.55;
+                    vec3 cCol = mix(cDark, cLit, clamp(cDetail * 1.15 + 0.15, 0.0, 1.0));
+                    sky = mix(sky, cCol, cloudAlpha * clamp(uCloudDen, 0.0, 1.0));
+
+                    // High Cirrus Wisps
+                    if (uCirrus > 0.5) {
+                        vec2 ciUV = d.xz / (y + 0.25) * (uCloudScale * 1.9) + vec2(uTime * uCloudWind * 0.025 + seedOff * 2.0, 0.0);
+                        float ci = smoothstep(0.56, 0.86, fbm(vec2(ciUV.x * 2.2, ciUV.y * 0.6)));
+                        sky = mix(sky, uCloudTint * 1.15, ci * 0.28 * smoothstep(0.05, 0.25, y));
+                    }
+                }
+
+                // Lightning Flash
+                if (uLightning > 0.01 && y > 0.0) {
+                    sky += vec3(0.75, 0.85, 1.0) * uLightning * (0.35 + 0.65 * smoothstep(0.0, 0.4, y));
+                }
+
+                // 5. Ground Bounce & Optional 360° Horizon Silhouette Ring
+                if (y < 0.0) {
+                    float gMix = smoothstep(0.0, -0.25, y);
+                    sky = mix(uHorizon * 0.75, uGround, gMix);
+                } else if (uSilhouette > 0.5) {
+                    float az = atan(d.z, d.x);
+                    float silH = 0.0;
+                    if (uSilhouette < 1.5) { // 1: Rolling Mountains
+                        silH = 0.025 + 0.065 * fbm(vec2(az * 2.2 + seedOff, 1.5));
+                    } else if (uSilhouette < 2.5) { // 2: Volcanic Peaks
+                        float peak = pow(max(0.0, 1.0 - abs(sin(az * 1.5 + seedOff))), 3.0) * 0.12;
+                        silH = 0.02 + peak + 0.04 * fbm(vec2(az * 4.0, 2.0));
+                    } else if (uSilhouette < 3.5) { // 3: Tropical Treeline
+                        silH = 0.018 + 0.028 * noise2(vec2(az * 28.0 + seedOff, 3.0)) + 0.015 * fbm(vec2(az * 6.0, 1.0));
+                    } else if (uSilhouette < 4.5) { // 4: Ocean Water
+                        silH = 0.002;
+                    } else { // 5: Urban Skyline
+                        float b = floor(az * 26.0);
+                        silH = 0.015 + step(0.35, hash12(vec2(b, seedOff))) * hash12(vec2(b + 7.0, 2.0)) * 0.085;
+                    }
+                    if (y < silH) {
+                        vec3 silCol = mix(uGround * 0.6, uHorizon * 0.38, 0.45);
+                        sky = mix(sky, silCol, smoothstep(silH, silH - 0.004, y));
+                    }
+                }
+
+                return max(sky, vec3(0.0));
+            }
+        `;
+
+        const LIVE_VERT = `
+            varying vec3 vWorldDir;
+            void main() {
+                vec4 wp = modelMatrix * vec4(position, 1.0);
+                vWorldDir = position;
+                gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+        `;
+
+        const LIVE_FRAG = SKY_CORE_GLSL + `
+            varying vec3 vWorldDir;
+            void main() {
+                vec3 hdr = evalSky(vWorldDir) * uExposure;
+                // ACES Filmic Tone Mapping for live viewport
+                vec3 c = (hdr * (2.51 * hdr + 0.03)) / (hdr * (2.43 * hdr + 0.59) + 0.14);
+                c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+                gl_FragColor = vec4(c, 1.0);
+            }
+        `;
+
+        const EQUIRECT_VERT = `
+            varying vec2 vUv;
+            void main() {
+                vUv = uv;
+                gl_Position = vec4(position.xy, 0.0, 1.0);
+            }
+        `;
+
+        const EQUIRECT_FRAG = SKY_CORE_GLSL + `
+            varying vec2 vUv;
+            void main() {
+                float phi = (vUv.x - 0.5) * 6.28318530718;
+                float theta = (0.5 - vUv.y) * 3.14159265359; // +PI/2 at top (zenith)
+                vec3 dir = vec3(cos(theta) * sin(phi), sin(theta), cos(theta) * cos(phi));
+                vec3 hdr = evalSky(dir) * uExposure;
+                if (uExportMode == 1) {
+                    gl_FragColor = encodeRGBE(hdr);
+                } else {
+                    vec3 c = (hdr * (2.51 * hdr + 0.03)) / (hdr * (2.43 * hdr + 0.59) + 0.14);
+                    c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+                    gl_FragColor = vec4(c, 1.0);
+                }
+            }
+        `;
+
+        // =========================================================================
+        // 4. THREE.JS SCENE, SKY DOME, IBL SPHERES & REFLECTIVE WATER
+        // =========================================================================
+        const viewportEl = document.getElementById('viewport');
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(state.fov, viewportEl.clientWidth / viewportEl.clientHeight, 0.1, 500);
+        camera.position.set(0, 1.8, 7.5);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+        renderer.setSize(viewportEl.clientWidth, viewportEl.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        viewportEl.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.target.set(0, 1.2, 0);
+        controls.enablePan = false;
+        controls.minDistance = 3.0;
+        controls.maxDistance = 18.0;
+
+        // Live Sky Dome
+        const skyMat = new THREE.ShaderMaterial({
+            uniforms: skyUniforms,
+            vertexShader: LIVE_VERT,
+            fragmentShader: LIVE_FRAG,
+            side: THREE.BackSide,
+            depthWrite: false
+        });
+        const skyDome = new THREE.Mesh(new THREE.SphereGeometry(200, 48, 32), skyMat);
+        scene.add(skyDome);
+
+        // CubeCamera for real-time IBL Reflections on Studio Spheres & Water
+        const cubeRT = new THREE.WebGLCubeRenderTarget(256, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+        const cubeCam = new THREE.CubeCamera(0.5, 300, cubeRT);
+        scene.add(cubeCam);
+
+        // Directional Sun Light for IBL Spheres
+        const sunLight = new THREE.DirectionalLight(0xffffff, 2.0);
+        scene.add(sunLight);
+        const hemiLight = new THREE.HemisphereLight(0x88aaff, 0x222222, 0.65);
+        scene.add(hemiLight);
+
+        // IBL Inspection Rig (Chrome, 50% Roughness, Matte White)
+        const iblGroup = new THREE.Group();
+        const sphGeo = new THREE.SphereGeometry(0.75, 48, 32);
+        const chromeSph = new THREE.Mesh(sphGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1.0, roughness: 0.02, envMap: cubeRT.texture, envMapIntensity: 1.2 }));
+        chromeSph.position.set(-2.0, 1.15, 0);
+        const midSph = new THREE.Mesh(sphGeo, new THREE.MeshStandardMaterial({ color: 0xdbe2eb, metalness: 0.25, roughness: 0.48, envMap: cubeRT.texture, envMapIntensity: 1.0 }));
+        midSph.position.set(0, 1.15, 0);
+        const matteSph = new THREE.Mesh(sphGeo, new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.0, roughness: 0.92, envMap: cubeRT.texture, envMapIntensity: 0.7 }));
+        matteSph.position.set(2.0, 1.15, 0);
+        iblGroup.add(chromeSph, midSph, matteSph);
+        scene.add(iblGroup);
+
+        // Calm Reflective Water Plane
+        const waterGeo = new THREE.CircleGeometry(65, 64);
+        waterGeo.rotateX(-Math.PI / 2);
+        const waterMat = new THREE.MeshStandardMaterial({
+            color: 0x0d1b26, metalness: 0.92, roughness: 0.06,
+            envMap: cubeRT.texture, envMapIntensity: 1.15,
+            transparent: true, opacity: 0.88
+        });
+        const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+        waterMesh.position.y = -0.2;
+        scene.add(waterMesh);
+
+        // Offscreen Equirectangular Export Scene
+        const eqScene = new THREE.Scene();
+        const eqCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+        const eqMat = new THREE.ShaderMaterial({ uniforms: skyUniforms, vertexShader: EQUIRECT_VERT, fragmentShader: EQUIRECT_FRAG });
+        eqScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), eqMat));
+
+        let needsIBLUpdate = true;
+
+        function syncUniformsFromState() {
+            const elevRad = THREE.MathUtils.degToRad(state.elev);
+            const azimRad = THREE.MathUtils.degToRad(state.azim);
+            const sx = Math.cos(elevRad) * Math.sin(azimRad);
+            const sy = Math.sin(elevRad);
+            const sz = Math.cos(elevRad) * Math.cos(azimRad);
+            skyUniforms.uSunDir.value.set(sx, sy, sz).normalize();
+
+            skyUniforms.uSeed.value = state.seed;
+            skyUniforms.uSunSize.value = state.sunSize;
+            skyUniforms.uSunInt.value = state.sunInt;
+            skyUniforms.uExposure.value = state.exp;
+            skyUniforms.uRayleigh.value = state.rayleigh;
+            skyUniforms.uMie.value = state.mie;
+            skyUniforms.uFogHeight.value = state.fog;
+            skyUniforms.uZenith.value.set(state.zenith);
+            skyUniforms.uHorizon.value.set(state.horizon);
+            skyUniforms.uGround.value.set(state.ground);
+            skyUniforms.uCloudCov.value = state.cCov;
+            skyUniforms.uCloudDen.value = state.cDen;
+            skyUniforms.uCloudScale.value = state.cScale;
+            skyUniforms.uCloudWind.value = state.cWind;
+            skyUniforms.uCloudTint.value.set(state.cTint);
+            skyUniforms.uCirrus.value = state.cirrus ? 1.0 : 0.0;
+            skyUniforms.uStars.value = state.stars;
+            skyUniforms.uMilkyWay.value = state.milky;
+            skyUniforms.uMoonGlow.value = state.moon;
+            skyUniforms.uAurora.value = state.aurora;
+            skyUniforms.uSilhouette.value = state.sil;
+            skyUniforms.uTwinSun.value = state.twin ? 1.0 : 0.0;
+
+            sunLight.position.set(sx * 30, Math.max(2, sy * 30), sz * 30);
+            sunLight.intensity = Math.max(0.15, state.sunInt * 1.4);
+            sunLight.color.set(state.horizon).lerp(new THREE.Color('#ffffff'), Math.max(0, Math.min(1, state.elev / 45)));
+            hemiLight.color.set(state.zenith);
+            hemiLight.groundColor.set(state.ground);
+
+            document.getElementById('hud-elev').textContent = `${state.elev}°`;
+            document.getElementById('hud-azim').textContent = `${state.azim}°`;
+            document.getElementById('hud-sil').textContent = SILHOUETTE_NAMES[state.sil] || 'Pure';
+
+            needsIBLUpdate = true;
+            updateLiveRecipeUI();
+        }
+
+        // =========================================================================
+        // 5. PRODUCTION EXPORTS: .HDR (RADIANCE RGBE), 360° .PNG, SKYDOME .GLB
+        // =========================================================================
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            t.classList.remove('opacity-0', 'translate-y-3'); t.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(window._t);
+            window._t = setTimeout(() => { t.classList.add('opacity-0', 'translate-y-3'); t.classList.remove('opacity-100', 'translate-y-0'); }, 2800);
+        }
+
+        function downloadBlob(data, filename, mime) {
+            const blob = new Blob([data], { type: mime });
+            const kb = (blob.size / 1024).toFixed(1);
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a'); a.href = url; a.download = filename;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`Exported ${filename} (${kb} KB)`);
+        }
+
+        function renderEquirectPixels(W, H, mode) {
+            const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat });
+            skyUniforms.uExportMode.value = mode;
+            const prevRT = renderer.getRenderTarget();
+            renderer.setRenderTarget(rt);
+            renderer.render(eqScene, eqCam);
+            const pixels = new Uint8Array(W * H * 4);
+            renderer.readRenderTargetPixels(rt, 0, 0, W, H, pixels);
+            renderer.setRenderTarget(prevRT);
+            rt.dispose();
+            skyUniforms.uExportMode.value = 0;
+            return pixels;
+        }
+
+        // Export True 32-bit Radiance .HDR
+        document.getElementById('btn-hdr').addEventListener('click', () => {
+            const W = parseInt(document.getElementById('sel-hdr-res').value, 10) || 2048;
+            const H = W / 2;
+            const pixels = renderEquirectPixels(W, H, 1);
+            const headerStr = `#?RADIANCE\n# Generated by Sky 3D Studio (MIT, Rama Nararya Anuraga)\nFORMAT=32-bit_rle_rgbe\n\n-Y ${H} +X ${W}\n`;
+            const headerBytes = new TextEncoder().encode(headerStr);
+            // Proper Radiance RLE scanlines (readers expect RLE for
+            // 8 <= width <= 32767; flat data under this header is invalid).
+            const chunks = [headerBytes];
+            for (let y = H - 1; y >= 0; y--) { // flip Y: top row = zenith
+                const rowStart = y * W * 4;
+                const out = [2, 2, (W >> 8) & 0xff, W & 0xff];
+                for (let ch = 0; ch < 4; ch++) {
+                    const byteAt = j => pixels[rowStart + j * 4 + ch];
+                    const runAt = j => {
+                        let n = 1;
+                        while (j + n < W && byteAt(j + n) === byteAt(j) && n < 127) n++;
+                        return n;
+                    };
+                    let i = 0;
+                    while (i < W) {
+                        const run = runAt(i);
+                        if (run >= 4) { out.push(128 + run, byteAt(i)); i += run; }
+                        else {
+                            const start = i; i++;
+                            while (i < W && i - start < 128 && runAt(i) < 4) i++;
+                            out.push(i - start);
+                            for (let j = start; j < i; j++) out.push(byteAt(j));
+                        }
+                    }
+                }
+                chunks.push(new Uint8Array(out));
+            }
+            const total = chunks.reduce((n, c) => n + c.length, 0);
+            const out = new Uint8Array(total);
+            let dst = 0;
+            for (const c of chunks) { out.set(c, dst); dst += c.length; }
+            downloadBlob(out, `sky3d_${state.presetId}_${W}x${H}.hdr`, 'application/octet-stream');
+        });
+
+        // Helper: Bake 360° LDR Canvas
+        function bakeEquirectCanvas(W, H) {
+            const pixels = renderEquirectPixels(W, H, 2);
+            const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+            const ctx = canvas.getContext('2d');
+            const img = ctx.createImageData(W, H);
+            for (let y = 0; y < H; y++) {
+                const srcY = H - 1 - y;
+                img.data.set(pixels.subarray(srcY * W * 4, (srcY + 1) * W * 4), y * W * 4);
+            }
+            ctx.putImageData(img, 0, 0);
+            return canvas;
+        }
+
+        // Export 360° Equirectangular .PNG
+        document.getElementById('btn-png').addEventListener('click', () => {
+            const canvas = bakeEquirectCanvas(2048, 1024);
+            canvas.toBlob(blob => {
+                downloadBlob(blob, `sky3d_${state.presetId}_2048x1024.png`, 'image/png');
+            }, 'image/png');
+        });
+
+        // Export SkyDome .GLB
+        document.getElementById('btn-glb').addEventListener('click', () => {
+            showToast('Baking SkyDome .GLB...');
+            const canvas = bakeEquirectCanvas(1024, 512);
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            const domeGeo = new THREE.SphereGeometry(50, 48, 32);
+            domeGeo.scale(-1, 1, 1); // Inverted normals facing inward
+            const domeMat = new THREE.MeshStandardMaterial({
+                map: tex, emissive: new THREE.Color(0xffffff), emissiveMap: tex, emissiveIntensity: 1.0,
+                roughness: 1.0, metalness: 0.0
+            });
+            const domeMesh = new THREE.Mesh(domeGeo, domeMat);
+            domeMesh.name = `SkyDome_${state.presetId}`;
+            new GLTFExporter().parse(domeMesh, (res) => {
+                domeGeo.dispose(); domeMat.dispose(); tex.dispose();
+                downloadBlob(res, `sky3d_dome_${state.presetId}.glb`, 'model/gltf-binary');
+            }, (err) => { console.error(err); showToast('GLB Export failed.'); }, { binary: true });
+        });
+
+        // =========================================================================
+        // 6. MCP BRIDGE (ZERO-DEPENDENCY NODE SERVER FOR MUSE / HERMES / CLAUDE / CODEX)
+        // SERVER_SCRIPT below is byte-for-byte mcp/sky3d-mcp-server.mjs in the
+        // repo (https://github.com/aryanara20/sky-3d-studio). It imports only
+        // Node built-ins: no npm install, no network, writes confined to
+        // SKY3D_OUTPUT_DIR, no overwrite without overwrite: true.
+        // =========================================================================
+        const PKG_JSON = JSON.stringify({
+            name: "sky3d-mcp-server",
+            version: "2.0.0",
+            type: "module",
+            description: "Sky 3D Studio World Edition MCP server - 24 procedural skies as .hdr/.png/.glb for Muse, Hermes, Claude Code, Claude Desktop, and Codex. Zero dependencies.",
+            license: "MIT",
+            author: "Rama Nararya Anuraga (SAVOSARENTEAM)",
+            engines: { node: ">=18" },
+            dependencies: {}
+        }, null, 2);
+
+        const SERVER_SCRIPT = "#!/usr/bin/env node\n// SPDX-License-Identifier: MIT\n// Copyright (c) 2026 Rama Nararya Anuraga (SAVOSARENTEAM)\n//\n// Sky 3D Studio - World Edition MCP Server v2.0.0\n// Zero-dependency Model Context Protocol server over stdio.\n// Works with Muse, Hermes, Claude Code, Claude Desktop, and Codex:\n// every client launches this same file as a local stdio subprocess.\n//\n// License note: this file is MIT and imports only Node.js built-ins\n// (node:fs, node:path, node:crypto, node:zlib). It intentionally does NOT\n// depend on @modelcontextprotocol/sdk, so no third-party license (the SDK\n// v2 line is Apache-2.0) is pulled into the package and npm install is not\n// required. See LICENSE and THIRD_PARTY_NOTICES.md.\n//\n// Security model:\n// - stdout carries JSON-RPC only; all logging goes to stderr.\n// - File writes are confined to SKY3D_OUTPUT_DIR (default: ./sky3d-output\n//   under the working directory the client launched the server from).\n//   Absolute paths and \"..\" escapes outside that root are rejected,\n//   symlinked targets are refused, and existing files are never\n//   overwritten unless the caller passes overwrite: true explicitly.\n// - Only .hdr (generate_sky_hdr), .png (generate_sky_png), and .glb\n//   (generate_skydome_glb) outputs are allowed. Inputs are schema-checked\n//   server-side; unknown preset IDs, unknown argument keys, unknown\n//   recipe keys, and out-of-range values are errors, never silent\n//   fallbacks.\n// - No network access, no shell execution, no eval.\n//\n// The sky itself is a CPU port of the Studio GLSL shader (gradient, sun,\n// Mie haze, FBM clouds, cirrus, stars, Milky Way, moon, aurora, horizon\n// silhouettes), so headless output matches the Studio presets. Time is\n// frozen at 0 for baked files; animated lightning does not flash in them.\nimport fs from \"node:fs\";\nimport path from \"node:path\";\nimport crypto from \"node:crypto\";\nimport zlib from \"node:zlib\";\n\nconst SERVER_INFO = { name: \"sky3d-world-mcp\", title: \"Sky 3D Studio - World Skies\", version: \"2.0.0\" };\nconst SUPPORTED_VERSIONS = [\"2026-07-28\", \"2025-11-25\", \"2025-06-18\", \"2025-03-26\", \"2024-11-05\"];\nconst LEGACY_FALLBACK_VERSION = \"2025-06-18\";\nconst MAX_LINE_BYTES = 1024 * 1024;\nconst OUTPUT_ROOT = path.resolve(process.env.SKY3D_OUTPUT_DIR || path.join(process.cwd(), \"sky3d-output\"));\n\n// 24 world & Nusantara presets, identical to the Studio page (index.html).\nconst SKY_PRESETS = [\n  {\n    \"id\": \"senja_jawa\",\n    \"name\": \"Senja Jawa (Golden Hour)\",\n    \"category\": \"Nusantara\",\n    \"elev\": 8,\n    \"azim\": 210,\n    \"sunSize\": 1.3,\n    \"sunInt\": 1.5,\n    \"exp\": 1.05,\n    \"rayleigh\": 1.2,\n    \"mie\": 0.95,\n    \"fog\": 0.24,\n    \"zenith\": \"#1d345c\",\n    \"horizon\": \"#f58a42\",\n    \"ground\": \"#241b16\",\n    \"cCov\": 0.48,\n    \"cDen\": 0.72,\n    \"cScale\": 2.2,\n    \"cWind\": 0.35,\n    \"cTint\": \"#ffd0a1\",\n    \"cirrus\": true,\n    \"stars\": 0.15,\n    \"milky\": 0.0,\n    \"moon\": 0.0,\n    \"aurora\": 0.0,\n    \"lightning\": false,\n    \"sil\": 2,\n    \"twin\": false\n  },\n  {\n    \"id\": \"pagi_kabut_merapi\",\n    \"name\": \"Pagi Kabut Merapi\",\n    \"category\": \"Nusantara\",\n    \"elev\": 14,\n    \"azim\": 115,\n    \"sunSize\": 1.1,\n    \"sunInt\": 1.2,\n    \"exp\": 1.0,\n    \"rayleigh\": 0.9,\n    \"mie\": 1.1,\n    \"fog\": 0.44,\n    \"zenith\": \"#4c7ba6\",\n    \"horizon\": \"#e8d7c3\",\n    \"ground\": \"#2a332d\",\n    \"cCov\": 0.52,\n    \"cDen\": 0.65,\n    \"cScale\": 1.9,\n    \"cWind\": 0.25,\n    \"cTint\": \"#fff2e3\",\n    \"cirrus\": true,\n    \"stars\": 0.0,\n    \"milky\": 0.0,\n    \"moon\": 0.0,\n    \"aurora\": 0.0,\n    \"lightning\": false,\n    \"sil\": 2,\n    \"twin\": false\n  },\n  {\n    \"id\": \"sunrise_bromo\",\n    \"name\": \"Sunrise Penanjakan Bromo\",\n    \"category\": \"Nusantara\",\n    \"elev\": 3,\n    \"azim\": 95,\n    \"sunSize\": 1.4,\n    \"sunInt\": 1.6,\n    \"exp\": 1.05,\n    \"rayleigh\": 1.35,\n    \"mie\": 1.2,\n    \"fog\": 0.3,\n    \"zenith\": \"#1a2347\",\n    \"horizon\": \"#ff6f42\",\n    \"ground\": \"#1c181a\",\n    \"cCov\": 0.38,\n    \"cDen\": 0.68,\n    \"cScale\": 2.5,\n    \"cWind\": 0.3,\n    \"cTint\": \"#ffb28a\",\n    \"cirrus\": true,\n    \"stars\": 0.35,\n    \"milky\": 0.1,\n    \"moon\": 0.0,\n    \"aurora\": 0.0,\n    \"lightning\": false,\n    \"sil\": 2,\n    \"twin\": false\n  },\n  {\n    \"id\": \"sunset_bali\",\n    \"name\": \"Sunset Pantai Bali\",\n    \"category\": \"Nusantara\",\n    \"elev\": 5,\n    \"azim\": 255,\n    \"sunSize\": 1.6,\n    \"sunInt\": 1.7,\n    \"exp\": 1.08,\n    \"rayleigh\": 1.25,\n    \"mie\": 1.1,\n    \"fog\": 0.22,\n    \"zenith\": \"#2d2859\",\n    \"horizon\": \"#ff6e54\",\n    \"ground\": \"#1a2233\",\n    \"cCov\": 0.44,\n    \"cDen\": 0.7,\n    \"cScale\": 2.1,\n    \"cWind\": 0.4,\n    \"cTint\": \"#ffc29e\",\n    \"cirrus\": true,\n    \"stars\": 0.2,\n    \"milky\": 0.0,\n    \"moon\": 0.0,\n    \"aurora\": 0.0,\n    \"lightning\": false,\n    \"sil\": 4,\n    \"twin\": false\n  },\n  {\n    \"id\": \"siang_tropis\",\n    \"name\": \"Siang Tropis Cerah\",\n    \"category\": \"Nusantara\",\n    \"elev\": 64,\n    \"azim\": 180,\n    \"sunSize\": 0.9,\n    \"sunInt\": 1.6,\n    \"exp\": 1.0,\n    \"rayleigh\": 1.1,\n    \"mie\": 0.35,\n    \"fog\": 0.16,\n    \"zenith\": \"#0e5bc4\",\n    \"horizon\": \"#9cd7f7\",\n    \"ground\": \"#2a4526\",\n    \"cCov\": 0.42,\n    \"cDen\": 0.85,\n    \"cScale\": 2.4,\n    \"cWind\": 0.45,\n    \"cTint\": \"#ffffff\",\n    \"cirrus\": true,\n    \"stars\": 0.0,\n    \"milky\": 0.0,\n    \"moon\": 0.0,\n    \"aurora\": 0.0,\n    \"lightning\": false,\n    \"sil\": 3,\n    \"twin\": false\n  },\n  {\n    \"id\": \"mendung_hujan\",\n    \"name\": \"Mendung Hujan Sore\",\n    \"category\": \"Nusantara\",\n    \"elev\": 18,\n    \"azim\": 200,\n    \"sunSize\": 0.6,\n    \"sunInt\": 0.35,\n    \"exp\": 0.92,\n    \"rayleigh\": 0.5,\n    \"mie\": 0.4,\n    \"fog\": 0.42,\n    \"zenith\": \"#2e3845\",\n    \"horizon\": \"#6f7b87\",\n    \"ground\": \"#1c2420\",\n    \"cCov\": 0.88,\n    \"cDen\": 1.15,\n    \"cScale\": 1.8,\n    \"cWind\": 0.75,\n    \"cTint\": \"#9aa5b0\",\n    \"cirrus\": false,\n    \"stars\": 0.0,\n    \"milky\": 0.0,\n    \"moon\": 0.0,\n    \"aurora\": 0.0,\n    \"lightning\": false,\n    \"sil\": 3,\n    \"twin\": false\n  },\n  {\n    \"id\": \"malam_desa\",\n    \"name\": \"Malam Desa & Bintang\",\n    \"category\": \"Nusantara\",\n    \"elev\": -12,\n    \"azim\": 180,\n    \"sunSize\": 0.5,\n    \"sunInt\": 0.05,\n    \"exp\": 1.15,\n    \"rayleigh\": 0.8,\n    \"mie\": 0.15,\n    \"fog\": 0.2,\n    \"zenith\": \"#050914\",\n    \"horizon\": \"#14233b\",\n    \"ground\": \"#0a0f0c\",\n    \"cCov\": 0.18,\n    \"cDen\": 0.5,\n    \"cScale\": 2.4,\n    \"cWind\": 0.2,\n    \"cTint\": \"#4b6285\",\n    \"cirrus\": false,\n    \"stars\": 1.45,\n    \"milky\": 0.85,\n    \"moon\": 1.1,\n    \"aurora\": 0.0,\n    \"lightning\": false,\n    \"sil\": 3,\n    \"twin\": false\n  },\n  {\n    \"id\": \"alpine_noon\",\n    \"name\": \"Alpine Clear Noon\",\n    \"category\": \"Day & Golden\",\n    \"elev\": 55,\n    \"azim\": 165,\n    \"sunSize\": 0.85,\n    \"sunInt\": 1.65,\n    \"exp\": 1.0,\n    \"rayleigh\": 1.3,\n    \"mie\": 0.25,\n    \"fog\": 0.14,\n    \"zenith\": \"#0b4499\",\n    \"horizon\": \"#9acbf0\",\n    \"ground\": \"#2e3836\",\n    \"cCov\": 0.26,\n    \"cDen\": 0.75,\n    \"cScale\": 2.6,\n    \"cWind\": 0.3,\n    \"cTint\": \"#ffffff\",\n    \"cirrus\": true,\n    \"stars\": 0.0,\n    \"milky\": 0.0,\n    \"moon\": 0.0,\n    \"aurora\": 0.0,\n    \"lightning\": false,\n    \"sil\": 1,\n    \"twin\": false\n  },\n  {\n    \"id\": \"mediterranean\",\n    \"name\": \"Mediterranean Azure\",\n    \"category\": \"Day & Golden\",\n    \"elev\": 44,\n    \"azim\": 195,\n    \"sunSize\": 1.0,\n    \"sunInt\": 1.55,\n    \"exp\": 1.02,\n    \"rayleigh\": 1.25,\n    \"mie\": 0.45,\n    \"fog\": 0.18,\n    \"zenith\": \"#1261ba\",\n    \"horizon\": \"#b5e2f7\",\n    \"ground\": \"#1a3b52\",\n    \"cCov\": 0.2,\n    \"cDen\": 0.65,\n    \"cScale\": 2.8,\n    \"cWind\": 0.25,\n    \"cTint\": \"#fffaf0\",\n    \"cirrus\": true,\n    \"stars\": 0.0,\n    \"milky\": 0.0,\n    \"moon\": 0.0,\n    \"aurora\": 0.0,\n    \"lightning\": false,\n    \"sil\": 4,\n    \"twin\": false\n  },\n  {\n    \"id\": \"sahara_haze\",\n    \"name\": \"Sahara Heat Haze\",\n    \"category\": \"Day & Golden\",\n    \"elev\": 32,\n    \"azim\": 220,\n    \"sunSize\": 1.5,\n    \"sunInt\": 1.6,\n    \"exp\": 1.05,\n    \"rayleigh\": 0.7,\n    \"mie\": 1.65,\n    \"fog\": 0.45,\n    \"zenith\": \"#5785b0\",\n    \"horizon\": \"#e8c08e\",\n    \"ground\": \"#594127\",\n    \"cCov\": 0.12,\n    \"cDen\": 0.45,\n    \"cScale\": 3.0,\n    \"cWind\": 0.4,\n    \"cTint\": \"#ffe3bd\",\n    \"cirrus\": true,\n    \"stars\": 0.0,\n    \"milky\": 0.0,\n    \"moon\": 0.0,\n    \"aurora\": 0.0,\n    \"lightning\": false,\n    \"sil\": 1,\n    \"twin\": false\n  },\n  {\n    \"id\": \"tokyo_dawn\",\n    \"name\": \"Tokyo Pastel Dawn\",\n    \"category\": \"Day & Golden\",\n    \"elev\": 6,\n    \"azim\": 100,\n    \"sunSize\": 1.2,\n    \"sunInt\": 1.25,\n    \"exp\": 1.05,\n    \"rayleigh\": 1.1,\n    \"mie\": 0.85,\n    \"fog\": 0.26,\n    \"zenith\": \"#445e96\",\n    \"horizon\": \"#f5b0c6\",\n    \"ground\": \"#1c1d2b\",\n    \"cCov\": 0.35,\n    \"cDen\": 0.62,\n    \"cScale\": 2.3,\n    \"cWind\": 0.28,\n    \"cTint\": \"#ffe0eb\",\n    \"cirrus\": true,\n    \"stars\": 0.1,\n    \"milky\": 0.0,\n    \"moon\": 0.0,\n    \"aurora\": 0.0,\n    \"lightning\": false,\n    \"sil\": 5,\n    \"twin\": false\n  },\n  {\n    \"id\": \"nordic_dusk\",\n    \"name\": \"Nordic Pink Dusk\",\n    \"category\": \"Day & Golden\",\n    \"elev\": 2,\n    \"azim\": 290,\n    \"sunSize\": 1.1,\n    \"sunInt\": 1.1,\n    \"exp\": 1.05,\n    \"rayleigh\": 1.2,\n    \"mie\": 0.75,\n    \"fog\": 0.28,\n    \"zenith\": \"#223154\",\n    \"horizon\": \"#e089a0\",\n    \"ground\": \"#1a2029\",\n    \"cCov\": 0.45,\n    \"cDen\": 0.65,\n    \"cScale\": 2.1,\n    \"cWind\": 0.22,\n    \"cTint\": \"#f7c1d2\",\n    \"cirrus\": true,\n    \"stars\": 0.35,\n    \"milky\": 0.0,\n    \"moon\": 0.3,\n    \"aurora\": 0.0,\n    \"lightning\": false,\n    \"sil\": 1,\n    \"twin\": false\n  },\n  {\n    \"id\": \"studio_softbox\",\n    \"name\": \"Overcast Studio Softbox\",\n    \"category\": \"Day & Golden\",\n    \"elev\": 45,\n    \"azim\": 180,\n    \"sunSize\": 2.5,\n    \"sunInt\": 0.55,\n    \"exp\": 1.0,\n    \"rayleigh\": 0.4,\n    \"mie\": 0.3,\n    \"fog\": 0.35,\n    \"zenith\": \"#8f9ba8\",\n    \"horizon\": \"#cfd7e0\",\n    \"ground\": \"#4a5057\",\n    \"cCov\": 0.85,\n    \"cDen\": 0.55,\n    \"cScale\": 1.5,\n    \"cWind\": 0.15,\n    \"cTint\": \"#eef2f7\",\n    \"cirrus\": false,\n    \"stars\": 0.0,\n    \"milky\": 0.0,\n    \"moon\": 0.0,\n    \"aurora\": 0.0,\n    \"lightning\": false,\n    \"sil\": 0,\n    \"twin\": false\n  },\n  {\n    \"id\": \"milky_way\",\n    \"name\": \"Milky Way Desert Night\",\n    \"category\": \"Night & Cosmic\",\n    \"elev\": -15,\n    \"azim\": 180,\n    \"sunSize\": 0.4,\n    \"sunInt\": 0.0,\n    \"exp\": 1.2,\n    \"rayleigh\": 0.6,\n    \"mie\": 0.1,\n    \"fog\": 0.15,\n    \"zenith\": \"#03060f\",\n    \"horizon\": \"#0d192e\",\n    \"ground\": \"#0d0a08\",\n    \"cCov\": 0.08,\n    \"cDen\": 0.4,\n    \"cScale\": 2.5,\n    \"cWind\": 0.15,\n    \"cTint\": \"#3b4e6b\",\n    \"cirrus\": false,\n    \"stars\": 1.9,\n    \"milky\": 1.4,\n    \"moon\": 0.25,\n    \"aurora\": 0.0,\n    \"lightning\": false,\n    \"sil\": 1,\n    \"twin\": false\n  },\n  {\n    \"id\": \"arctic_aurora\",\n    \"name\": \"Arctic Aurora Borealis\",\n    \"category\": \"Night & Cosmic\",\n    \"elev\": -14,\n    \"azim\": 180,\n    \"sunSize\": 0.4,\n    \"sunInt\": 0.0,\n    \"exp\": 1.18,\n    \"rayleigh\": 0.7,\n    \"mie\": 0.15,\n    \"fog\": 0.18,\n    \"zenith\": \"#040a14\",\n    \"horizon\": \"#102936\",\n    \"ground\": \"#0b141c\",\n    \"cCov\": 0.12,\n    \"cDen\": 0.45,\n    \"cScale\": 2.4,\n    \"cWind\": 0.25,\n    \"cTint\": \"#4f857b\",\n    \"cirrus\": false,\n    \"stars\": 1.5,\n    \"milky\": 0.45,\n    \"moon\": 0.4,\n    \"aurora\": 1.65,\n    \"lightning\": false,\n    \"sil\": 1,\n    \"twin\": false\n  },\n  {\n    \"id\": \"blood_moon\",\n    \"name\": \"Blood Moon Eclipse\",\n    \"category\": \"Night & Cosmic\",\n    \"elev\": -10,\n    \"azim\": 205,\n    \"sunSize\": 0.6,\n    \"sunInt\": 0.05,\n    \"exp\": 1.15,\n    \"rayleigh\": 0.9,\n    \"mie\": 0.3,\n    \"fog\": 0.22,\n    \"zenith\": \"#0d060a\",\n    \"horizon\": \"#45141c\",\n    \"ground\": \"#12080a\",\n    \"cCov\": 0.32,\n    \"cDen\": 0.65,\n    \"cScale\": 2.2,\n    \"cWind\": 0.3,\n    \"cTint\": \"#8c3b42\",\n    \"cirrus\": false,\n    \"stars\": 1.25,\n    \"milky\": 0.3,\n    \"moon\": 1.85,\n    \"aurora\": 0.0,\n    \"lightning\": false,\n    \"sil\": 2,\n    \"twin\": false\n  },\n  {\n    \"id\": \"blue_hour\",\n    \"name\": \"Blue Hour Twilight\",\n    \"category\": \"Night & Cosmic\",\n    \"elev\": -3,\n    \"azim\": 245,\n    \"sunSize\": 0.8,\n    \"sunInt\": 0.4,\n    \"exp\": 1.08,\n    \"rayleigh\": 1.4,\n    \"mie\": 0.45,\n    \"fog\": 0.22,\n    \"zenith\": \"#0c1b42\",\n    \"horizon\": \"#3c68a8\",\n    \"ground\": \"#101624\",\n    \"cCov\": 0.35,\n    \"cDen\": 0.6,\n    \"cScale\": 2.3,\n    \"cWind\": 0.22,\n    \"cTint\": \"#87a8d9\",\n    \"cirrus\": true,\n    \"stars\": 0.65,\n    \"milky\": 0.15,\n    \"moon\": 0.7,\n    \"aurora\": 0.0,\n    \"lightning\": false,\n    \"sil\": 5,\n    \"twin\": false\n  },\n  {\n    \"id\": \"monsoon_storm\",\n    \"name\": \"Monsoon Supercell (Lightning)\",\n    \"category\": \"Storm & Moody\",\n    \"elev\": 10,\n    \"azim\": 190,\n    \"sunSize\": 0.6,\n    \"sunInt\": 0.25,\n    \"exp\": 0.95,\n    \"rayleigh\": 0.5,\n    \"mie\": 0.5,\n    \"fog\": 0.36,\n    \"zenith\": \"#151c26\",\n    \"horizon\": \"#3d4d59\",\n    \"ground\": \"#111717\",\n    \"cCov\": 0.94,\n    \"cDen\": 1.35,\n    \"cScale\": 1.7,\n    \"cWind\": 1.25,\n    \"cTint\": \"#627382\",\n    \"cirrus\": false,\n    \"stars\": 0.0,\n    \"milky\": 0.0,\n    \"moon\": 0.0,\n    \"aurora\": 0.0,\n    \"lightning\": true,\n    \"sil\": 4,\n    \"twin\": false\n  },\n  {\n    \"id\": \"volcanic_ash\",\n    \"name\": \"Volcanic Ash & Ember\",\n    \"category\": \"Storm & Moody\",\n    \"elev\": 12,\n    \"azim\": 215,\n    \"sunSize\": 1.3,\n    \"sunInt\": 0.85,\n    \"exp\": 0.98,\n    \"rayleigh\": 0.6,\n    \"mie\": 1.4,\n    \"fog\": 0.4,\n    \"zenith\": \"#1c1716\",\n    \"horizon\": \"#9e3e1c\",\n    \"ground\": \"#1a1210\",\n    \"cCov\": 0.78,\n    \"cDen\": 1.2,\n    \"cScale\": 1.9,\n    \"cWind\": 0.85,\n    \"cTint\": \"#b85c39\",\n    \"cirrus\": false,\n    \"stars\": 0.0,\n    \"milky\": 0.0,\n    \"moon\": 0.0,\n    \"aurora\": 0.0,\n    \"lightning\": true,\n    \"sil\": 2,\n    \"twin\": false\n  },\n  {\n    \"id\": \"foggy_morning\",\n    \"name\": \"Foggy Silent Morning\",\n    \"category\": \"Storm & Moody\",\n    \"elev\": 15,\n    \"azim\": 110,\n    \"sunSize\": 1.6,\n    \"sunInt\": 0.75,\n    \"exp\": 1.0,\n    \"rayleigh\": 0.5,\n    \"mie\": 1.2,\n    \"fog\": 0.65,\n    \"zenith\": \"#7d8c99\",\n    \"horizon\": \"#d6dde3\",\n    \"ground\": \"#37403e\",\n    \"cCov\": 0.65,\n    \"cDen\": 0.55,\n    \"cScale\": 1.8,\n    \"cWind\": 0.15,\n    \"cTint\": \"#e3e8ed\",\n    \"cirrus\": false,\n    \"stars\": 0.0,\n    \"milky\": 0.0,\n    \"moon\": 0.0,\n    \"aurora\": 0.0,\n    \"lightning\": false,\n    \"sil\": 3,\n    \"twin\": false\n  },\n  {\n    \"id\": \"cyberpunk_neon\",\n    \"name\": \"Cyberpunk Neon Horizon\",\n    \"category\": \"Fantasy & Sci-Fi\",\n    \"elev\": -2,\n    \"azim\": 230,\n    \"sunSize\": 1.5,\n    \"sunInt\": 0.9,\n    \"exp\": 1.12,\n    \"rayleigh\": 1.0,\n    \"mie\": 1.1,\n    \"fog\": 0.32,\n    \"zenith\": \"#120b2e\",\n    \"horizon\": \"#ff2a85\",\n    \"ground\": \"#0c081a\",\n    \"cCov\": 0.45,\n    \"cDen\": 0.8,\n    \"cScale\": 2.2,\n    \"cWind\": 0.55,\n    \"cTint\": \"#00e5ff\",\n    \"cirrus\": true,\n    \"stars\": 0.75,\n    \"milky\": 0.35,\n    \"moon\": 0.0,\n    \"aurora\": 0.4,\n    \"lightning\": false,\n    \"sil\": 5,\n    \"twin\": false\n  },\n  {\n    \"id\": \"martian_dust\",\n    \"name\": \"Martian Dust Sky\",\n    \"category\": \"Fantasy & Sci-Fi\",\n    \"elev\": 24,\n    \"azim\": 195,\n    \"sunSize\": 0.65,\n    \"sunInt\": 1.1,\n    \"exp\": 1.02,\n    \"rayleigh\": 0.6,\n    \"mie\": 1.55,\n    \"fog\": 0.46,\n    \"zenith\": \"#6e3a28\",\n    \"horizon\": \"#d98a5b\",\n    \"ground\": \"#4a2417\",\n    \"cCov\": 0.25,\n    \"cDen\": 0.45,\n    \"cScale\": 2.6,\n    \"cWind\": 0.65,\n    \"cTint\": \"#e8a47b\",\n    \"cirrus\": true,\n    \"stars\": 0.1,\n    \"milky\": 0.0,\n    \"moon\": 0.0,\n    \"aurora\": 0.0,\n    \"lightning\": false,\n    \"sil\": 1,\n    \"twin\": false\n  },\n  {\n    \"id\": \"magenta_rift\",\n    \"name\": \"Magenta Rift (HD-2D Fantasy)\",\n    \"category\": \"Fantasy & Sci-Fi\",\n    \"elev\": 12,\n    \"azim\": 175,\n    \"sunSize\": 1.4,\n    \"sunInt\": 1.25,\n    \"exp\": 1.08,\n    \"rayleigh\": 1.1,\n    \"mie\": 0.9,\n    \"fog\": 0.28,\n    \"zenith\": \"#1f1147\",\n    \"horizon\": \"#d946ef\",\n    \"ground\": \"#150d26\",\n    \"cCov\": 0.5,\n    \"cDen\": 0.75,\n    \"cScale\": 2.1,\n    \"cWind\": 0.4,\n    \"cTint\": \"#f5b8ff\",\n    \"cirrus\": true,\n    \"stars\": 0.95,\n    \"milky\": 0.9,\n    \"moon\": 0.8,\n    \"aurora\": 0.85,\n    \"lightning\": false,\n    \"sil\": 1,\n    \"twin\": false\n  },\n  {\n    \"id\": \"twin_sun_desert\",\n    \"name\": \"Twin-Sun Alien Desert\",\n    \"category\": \"Fantasy & Sci-Fi\",\n    \"elev\": 16,\n    \"azim\": 215,\n    \"sunSize\": 1.5,\n    \"sunInt\": 1.6,\n    \"exp\": 1.05,\n    \"rayleigh\": 0.95,\n    \"mie\": 1.25,\n    \"fog\": 0.3,\n    \"zenith\": \"#2c5478\",\n    \"horizon\": \"#f0a860\",\n    \"ground\": \"#4d321c\",\n    \"cCov\": 0.22,\n    \"cDen\": 0.55,\n    \"cScale\": 2.5,\n    \"cWind\": 0.35,\n    \"cTint\": \"#ffe0b5\",\n    \"cirrus\": true,\n    \"stars\": 0.05,\n    \"milky\": 0.0,\n    \"moon\": 0.0,\n    \"aurora\": 0.0,\n    \"lightning\": false,\n    \"sil\": 1,\n    \"twin\": true\n  }\n];\n\nconst PRESETS_BY_ID = new Map(SKY_PRESETS.map((p) => [p.id, p]));\n\n// ---------------------------------------------------------------------------\n// Validation helpers\n// ---------------------------------------------------------------------------\nclass ToolError extends Error {}\n\nfunction isPlainObject(v) {\n  return typeof v === \"object\" && v !== null && !Array.isArray(v);\n}\n\nfunction checkArgs(args, allowed, required) {\n  if (!isPlainObject(args)) throw new ToolError(\"arguments must be an object.\");\n  for (const key of Object.keys(args)) {\n    if (!allowed.includes(key)) {\n      throw new ToolError(\"Unknown argument '\" + key + \"'. Allowed: \" + allowed.join(\", \") + \".\");\n    }\n  }\n  for (const key of required) {\n    if (args[key] === undefined) throw new ToolError(\"Missing required argument '\" + key + \"'.\");\n  }\n}\n\nfunction checkString(v, name, maxLen) {\n  if (typeof v !== \"string\" || v.length === 0 || v.length > (maxLen || 256)) {\n    throw new ToolError(name + \" must be a non-empty string of at most \" + (maxLen || 256) + \" characters.\");\n  }\n  return v;\n}\n\nfunction checkNumber(v, name, min, max) {\n  if (typeof v !== \"number\" || !Number.isFinite(v) || v < min || v > max) {\n    throw new ToolError(name + \" must be a number between \" + min + \" and \" + max + \".\");\n  }\n  return v;\n}\n\nfunction checkBool(v, name) {\n  if (typeof v !== \"boolean\") throw new ToolError(name + \" must be a boolean.\");\n  return v;\n}\n\nfunction findPreset(presetId) {\n  checkString(presetId, \"presetId\", 64);\n  const p = PRESETS_BY_ID.get(presetId);\n  if (!p) {\n    const near = SKY_PRESETS.map((s) => s.id)\n      .filter((id) => id.includes(presetId) || presetId.includes(id))\n      .slice(0, 5);\n    throw new ToolError(\n      \"Unknown presetId '\" + presetId + \"'.\" +\n      (near.length ? \" Did you mean: \" + near.join(\", \") + \"?\" : \"\") +\n      \" Call list_sky_presets to see all \" + SKY_PRESETS.length + \" valid IDs.\"\n    );\n  }\n  return p;\n}\n\n// Recipe overrides: same keys and slider ranges as the Studio inspector.\nconst RECIPE_RANGES = {\n  elev: [-15, 90], azim: [0, 360], sunSize: [0.3, 4], sunInt: [0, 3],\n  exp: [0.4, 2.2], rayleigh: [0.1, 3], mie: [0, 2.5], fog: [0.02, 0.8],\n  cCov: [0, 1], cDen: [0.1, 1.5], cScale: [0.8, 5], cWind: [0, 2],\n  stars: [0, 2], milky: [0, 1.5], moon: [0, 2], aurora: [0, 2]\n};\nconst RECIPE_COLORS = [\"zenith\", \"horizon\", \"ground\", \"cTint\"];\nconst RECIPE_BOOLS = [\"cirrus\", \"lightning\", \"twin\"];\nconst HEX_COLOR = /^#[0-9a-fA-F]{6}$/;\n\nfunction applyRecipe(base, recipe, seedArg) {\n  const p = Object.assign({}, base);\n  let seed = 4281;\n  if (recipe !== undefined) {\n    if (!isPlainObject(recipe)) throw new ToolError(\"recipe must be an object of Studio parameter overrides.\");\n    for (const key of Object.keys(recipe)) {\n      const v = recipe[key];\n      if (key === \"seed\") {\n        if (!Number.isInteger(v) || v < 0 || v > 4294967295) {\n          throw new ToolError(\"recipe.seed must be an integer between 0 and 4294967295.\");\n        }\n        seed = v;\n      } else if (key === \"sil\") {\n        if (!Number.isInteger(v) || v < 0 || v > 5) {\n          throw new ToolError(\"recipe.sil must be an integer between 0 (Pure) and 5 (Skyline).\");\n        }\n        p.sil = v;\n      } else if (Object.prototype.hasOwnProperty.call(RECIPE_RANGES, key)) {\n        const range = RECIPE_RANGES[key];\n        p[key] = checkNumber(v, \"recipe.\" + key, range[0], range[1]);\n      } else if (RECIPE_COLORS.includes(key)) {\n        if (typeof v !== \"string\" || !HEX_COLOR.test(v)) {\n          throw new ToolError(\"recipe.\" + key + \" must be a #rrggbb hex color.\");\n        }\n        p[key] = v.toLowerCase();\n      } else if (RECIPE_BOOLS.includes(key)) {\n        p[key] = checkBool(v, \"recipe.\" + key);\n      } else {\n        throw new ToolError(\n          \"Unknown recipe key '\" + key + \"'. Allowed: seed, sil, \" +\n          Object.keys(RECIPE_RANGES).join(\", \") + \", \" +\n          RECIPE_COLORS.join(\", \") + \", \" + RECIPE_BOOLS.join(\", \") + \".\"\n        );\n      }\n    }\n  }\n  if (seedArg !== undefined) {\n    if (!Number.isInteger(seedArg) || seedArg < 0 || seedArg > 4294967295) {\n      throw new ToolError(\"seed must be an integer between 0 and 4294967295.\");\n    }\n    seed = seedArg;\n  }\n  p.seed = seed;\n  return p;\n}\n\n// ---------------------------------------------------------------------------\n// Safe output paths: confined to OUTPUT_ROOT, extension-checked,\n// symlink-refusing, no overwrite unless explicitly requested.\n// ---------------------------------------------------------------------------\nfunction resolveOutput(outputPath, extension) {\n  checkString(outputPath, \"outputPath\", 512);\n  if (outputPath.includes(\"\\0\")) throw new ToolError(\"outputPath must not contain NUL bytes.\");\n  if (path.extname(outputPath).toLowerCase() !== extension) {\n    throw new ToolError(\"outputPath must end with '\" + extension + \"', got '\" + outputPath + \"'.\");\n  }\n  const resolved = path.resolve(OUTPUT_ROOT, outputPath);\n  const rel = path.relative(OUTPUT_ROOT, resolved);\n  if (rel === \"\" || rel === \"..\" || rel.startsWith(\"..\" + path.sep) || path.isAbsolute(rel)) {\n    throw new ToolError(\n      \"outputPath '\" + outputPath + \"' escapes the allowed output directory (\" + OUTPUT_ROOT + \"). \" +\n      \"Use a path inside it, or set SKY3D_OUTPUT_DIR in the MCP client config to widen the root.\"\n    );\n  }\n  return resolved;\n}\n\nfunction assertInsideRoot(realRoot, realTarget) {\n  const rel = path.relative(realRoot, realTarget);\n  // rel === \"..\" is a symlink landing exactly one level above the root;\n  // it must be rejected just like deeper \"../\" escapes.\n  if (rel === \"..\" || rel.startsWith(\"..\" + path.sep) || path.isAbsolute(rel)) {\n    throw new ToolError(\"Refusing to write through a symlinked directory that leaves \" + OUTPUT_ROOT + \".\");\n  }\n}\n\nfunction writeFileSafely(resolved, data, overwrite) {\n  fs.mkdirSync(OUTPUT_ROOT, { recursive: true });\n  const parent = path.dirname(resolved);\n  const realRoot = fs.realpathSync(OUTPUT_ROOT);\n  // Check the deepest existing ancestor BEFORE mkdir, so a symlinked\n  // parent cannot even create directories outside the root.\n  let ancestor = parent;\n  while (!fs.existsSync(ancestor)) {\n    const up = path.dirname(ancestor);\n    if (up === ancestor) break;\n    ancestor = up;\n  }\n  assertInsideRoot(realRoot, fs.realpathSync(ancestor));\n  fs.mkdirSync(parent, { recursive: true });\n  // Re-check after mkdir so a symlinked parent cannot smuggle the write out.\n  assertInsideRoot(realRoot, fs.realpathSync(parent));\n  let stat = null;\n  try { stat = fs.lstatSync(resolved); } catch (e) { if (e.code !== \"ENOENT\") throw e; }\n  if (stat && stat.isSymbolicLink()) {\n    throw new ToolError(\"Refusing to write to a symbolic link: \" + resolved);\n  }\n  if (stat && !stat.isFile()) {\n    throw new ToolError(\"outputPath exists and is not a regular file: \" + resolved);\n  }\n  if (stat && !overwrite) {\n    throw new ToolError(\n      \"File already exists: \" + resolved + \". Pass overwrite: true to replace it, or choose another outputPath.\"\n    );\n  }\n  // Atomic write: temp file in the same directory, then rename.\n  const tmp = path.join(parent, \".sky3d-\" + crypto.randomBytes(6).toString(\"hex\") + \".tmp\");\n  try {\n    fs.writeFileSync(tmp, data, { flag: \"wx\" });\n    fs.renameSync(tmp, resolved);\n  } catch (e) {\n    try { fs.unlinkSync(tmp); } catch (ignore) { /* temp may not exist */ }\n    throw e;\n  }\n  return resolved;\n}\n\n// ---------------------------------------------------------------------------\n// CPU port of the Studio GLSL sky (evalSky). Colors are converted from\n// sRGB hex to linear, matching THREE.Color uniforms in the Studio.\n// Time is frozen at 0: clouds/aurora are still, lightning never flashes\n// in a baked file (it is an animated Studio effect).\n// ---------------------------------------------------------------------------\nfunction hexToLinearRgb(hex) {\n  const out = [0, 0, 0];\n  for (let i = 0; i < 3; i++) {\n    const c = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;\n    out[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);\n  }\n  return out;\n}\nconst fract = (x) => x - Math.floor(x);\nconst clamp = (x, a, b) => Math.min(b, Math.max(a, x));\nconst mix = (a, b, t) => a + (b - a) * t;\nfunction smoothstep(e0, e1, x) {\n  const t = clamp((x - e0) / (e1 - e0), 0, 1);\n  return t * t * (3 - 2 * t);\n}\nfunction hash12(x, y) {\n  let px = fract(x * 0.1031), py = fract(y * 0.1031), pz = fract(x * 0.1031);\n  const d = px * (py + 33.33) + py * (pz + 33.33) + pz * (px + 33.33);\n  px += d; py += d; pz += d;\n  return fract((px + py) * pz);\n}\nfunction hash13(x, y, z) {\n  let px = fract(x * 0.1031), py = fract(y * 0.1031), pz = fract(z * 0.1031);\n  const d = px * (pz + 31.32) + py * (py + 31.32) + pz * (px + 31.32);\n  px += d; py += d; pz += d;\n  return fract((px + py) * pz);\n}\nfunction noise2(x, y) {\n  const ix = Math.floor(x), iy = Math.floor(y);\n  const fx = x - ix, fy = y - iy;\n  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);\n  return mix(\n    mix(hash12(ix, iy), hash12(ix + 1, iy), ux),\n    mix(hash12(ix, iy + 1), hash12(ix + 1, iy + 1), ux),\n    uy\n  );\n}\nfunction fbm(x, y) {\n  let v = 0, a = 0.5;\n  for (let i = 0; i < 5; i++) {\n    v += a * noise2(x, y);\n    const nx = 0.8 * x - 0.6 * y, ny = 0.6 * x + 0.8 * y;\n    x = nx * 2.03 + 1.7; y = ny * 2.03 + 9.2;\n    a *= 0.5;\n  }\n  return v;\n}\n\nfunction makeSkyContext(p) {\n  const er = p.elev * Math.PI / 180, ar = p.azim * Math.PI / 180;\n  const sun = [Math.cos(er) * Math.sin(ar), Math.sin(er), Math.cos(er) * Math.cos(ar)];\n  const ml = Math.hypot(-sun[0], Math.max(0.28, Math.abs(sun[1]) + 0.25), -sun[2]);\n  return {\n    p: p,\n    zenith: hexToLinearRgb(p.zenith),\n    horizon: hexToLinearRgb(p.horizon),\n    ground: hexToLinearRgb(p.ground),\n    cTint: hexToLinearRgb(p.cTint),\n    sun: sun,\n    moonDir: [-sun[0] / ml, Math.max(0.28, Math.abs(sun[1]) + 0.25) / ml, -sun[2] / ml],\n    seedOff: (p.seed * 0.173) % 100\n  };\n}\n\nfunction silhouetteHeight(ctx, az) {\n  const p = ctx.p, seedOff = ctx.seedOff;\n  if (p.sil < 0.5) return 0;\n  if (p.sil < 1.5) return 0.025 + 0.065 * fbm(az * 2.2 + seedOff, 1.5);\n  if (p.sil < 2.5) {\n    const peak = Math.pow(Math.max(0, 1 - Math.abs(Math.sin(az * 1.5 + seedOff))), 3) * 0.12;\n    return 0.02 + peak + 0.04 * fbm(az * 4.0, 2.0);\n  }\n  if (p.sil < 3.5) return 0.018 + 0.028 * noise2(az * 28.0 + seedOff, 3.0) + 0.015 * fbm(az * 6.0, 1.0);\n  if (p.sil < 4.5) return 0.002;\n  const b = Math.floor(az * 26.0);\n  return 0.015 + (hash12(b, seedOff) > 0.35 ? 1 : 0) * hash12(b + 7.0, 2.0) * 0.085;\n}\n\n// Returns linear HDR [r, g, b] (before exposure) for a unit direction.\nfunction evalSky(ctx, dx, dy, dz, silH) {\n  const p = ctx.p, zen = ctx.zenith, hor = ctx.horizon, gnd = ctx.ground;\n  const y = dy, seedOff = ctx.seedOff;\n  const hGrad = Math.pow(clamp(Math.max(y, 0), 0, 1), 0.45 / Math.max(0.2, p.rayleigh * 0.65));\n  let r = mix(hor[0], zen[0], hGrad), g = mix(hor[1], zen[1], hGrad), b = mix(hor[2], zen[2], hGrad);\n  const haze = Math.exp(-Math.abs(y) / Math.max(0.03, p.fog * 0.65));\n  const hazeK = 0.95 + p.mie * 0.2;\n  r = mix(r, hor[0] * hazeK, haze * 0.72);\n  g = mix(g, hor[1] * hazeK, haze * 0.72);\n  b = mix(b, hor[2] * hazeK, haze * 0.72);\n\n  const s = ctx.sun;\n  const sunDotRaw = dx * s[0] + dy * s[1] + dz * s[2];\n  const sunDot = Math.max(sunDotRaw, 0);\n  const mieHalo = Math.pow(sunDot, 6) * 0.45 * p.mie + Math.pow(sunDot, 48) * 0.75 * p.mie;\n  const sunMix = clamp(s[1] * 2.5, 0, 1);\n  const sunCol = [\n    mix(hor[0] * 1.4 + 0.4, 1.0, sunMix),\n    mix(hor[1] * 1.4 + 0.2, 0.97, sunMix),\n    mix(hor[2] * 1.4 + 0.05, 0.92, sunMix)\n  ];\n  r += sunCol[0] * mieHalo * p.sunInt;\n  g += sunCol[1] * mieHalo * p.sunInt;\n  b += sunCol[2] * mieHalo * p.sunInt;\n  const sunRad = 0.018 * p.sunSize;\n  const sunDisc = smoothstep(Math.cos(sunRad * 1.5), Math.cos(sunRad * 0.7), sunDotRaw);\n  const discK = sunDisc * 6.0 * p.sunInt * smoothstep(-0.08, 0.04, y);\n  r += sunCol[0] * discK; g += sunCol[1] * discK; b += sunCol[2] * discK;\n  if (p.twin) {\n    let tx = s[0] + 0.18, ty = s[1] + 0.09, tz = s[2] + 0.05;\n    const tl = Math.hypot(tx, ty, tz); tx /= tl; ty /= tl; tz /= tl;\n    const td = dx * tx + dy * ty + dz * tz;\n    const sd2 = smoothstep(Math.cos(sunRad * 1.1), Math.cos(sunRad * 0.5), td);\n    const k = (sd2 * 4.5 + Math.pow(Math.max(td, 0), 32) * 0.6) * p.sunInt;\n    r += 1.0 * k; g += 0.65 * k; b += 0.35 * k;\n  }\n\n  const nightMask = smoothstep(-0.02, 0.18, y);\n  if (p.stars > 0.01 && y > 0) {\n    const st = hash13(Math.floor(dx * 240) + seedOff, Math.floor(dy * 240) + seedOff, Math.floor(dz * 240) + seedOff);\n    if (st > 0.992) {\n      const twinkle = 0.7 + 0.3 * Math.sin(st * 400);\n      const bright = Math.pow((st - 0.992) / 0.008, 2) * p.stars * twinkle * nightMask * 2.2;\n      const warm = fract(st * 91.0);\n      r += mix(0.75, 1.0, warm) * bright;\n      g += mix(0.85, 0.9, warm) * bright;\n      b += mix(1.0, 0.75, warm) * bright;\n    }\n  }\n  if (p.milky > 0.01 && y > 0) {\n    const gal = Math.exp(-Math.pow(Math.abs(dx * 0.65 + dy * 0.55 - dz * 0.45) * 4.2, 2));\n    if (gal > 0.001) {\n      const dust = fbm(dx / (y + 0.35) * 3.5 + seedOff, dz / (y + 0.35) * 3.5 + seedOff);\n      const k = gal * dust * p.milky * 0.65 * nightMask;\n      r += 0.32 * k; g += 0.42 * k; b += 0.68 * k;\n    }\n  }\n  if (p.moon > 0.01 && y > -0.05) {\n    const m = ctx.moonDir;\n    const md = Math.max(dx * m[0] + dy * m[1] + dz * m[2], 0);\n    const k = (smoothstep(0.9982, 0.9992, md) * 2.8 + Math.pow(md, 24) * 0.45) * p.moon;\n    r += 0.85 * k; g += 0.92 * k; b += 1.0 * k;\n  }\n  if (p.aurora > 0.01 && y > 0.02) {\n    const ax = dx / (y + 0.18) * 1.4, ay = dz / (y + 0.18) * 1.4;\n    const wave = Math.sin(ax * 2.5 + fbm(ax, ay) * 4.0);\n    const curtain = smoothstep(0.25, 0.95, wave * 0.5 + 0.5) * Math.exp(-Math.abs(y - 0.28) * 4.2);\n    const t = smoothstep(0.15, 0.55, y);\n    const k = curtain * p.aurora * 0.85;\n    r += mix(0.05, 0.45, t) * k; g += mix(0.95, 0.22, t) * k; b += mix(0.52, 0.95, t) * k;\n  }\n\n  if (y > 0.01 && p.cCov > 0.01) {\n    const cx = dx / (y + 0.14) * p.cScale + seedOff;\n    const cy = dz / (y + 0.14) * p.cScale;\n    const cBase = fbm(cx, cy);\n    const cDetail = fbm(cx * 2.4, cy * 2.4);\n    const cField = cBase * 0.72 + cDetail * 0.28;\n    const thresh = mix(0.82, 0.22, p.cCov);\n    let cloudAlpha = smoothstep(thresh, thresh + 0.32 / Math.max(0.25, p.cDen), cField);\n    cloudAlpha *= smoothstep(0.01, 0.16, y);\n    if (cloudAlpha > 0.001) {\n      const silver = Math.pow(sunDot, 5) * 0.9 * (1 - cloudAlpha * 0.5);\n      const litK = 0.85 + 0.55 * p.sunInt;\n      const shade = clamp(cDetail * 1.15 + 0.15, 0, 1);\n      const a = cloudAlpha * clamp(p.cDen, 0, 1);\n      for (let i = 0; i < 3; i++) {\n        const lit = ctx.cTint[i] * litK + sunCol[i] * silver;\n        const dark = mix(zen[i], hor[i], 0.45) * 0.55;\n        const cCol = mix(dark, lit, shade);\n        if (i === 0) r = mix(r, cCol, a); else if (i === 1) g = mix(g, cCol, a); else b = mix(b, cCol, a);\n      }\n    }\n    if (p.cirrus) {\n      const ciX = dx / (y + 0.25) * (p.cScale * 1.9) + seedOff * 2.0;\n      const ciY = dz / (y + 0.25) * (p.cScale * 1.9);\n      const ci = smoothstep(0.56, 0.86, fbm(ciX * 2.2, ciY * 0.6));\n      const a = ci * 0.28 * smoothstep(0.05, 0.25, y);\n      if (a > 0.001) {\n        r = mix(r, ctx.cTint[0] * 1.15, a);\n        g = mix(g, ctx.cTint[1] * 1.15, a);\n        b = mix(b, ctx.cTint[2] * 1.15, a);\n      }\n    }\n  }\n\n  if (y < 0) {\n    const gMix = smoothstep(0.0, -0.25, y);\n    r = mix(hor[0] * 0.75, gnd[0], gMix);\n    g = mix(hor[1] * 0.75, gnd[1], gMix);\n    b = mix(hor[2] * 0.75, gnd[2], gMix);\n  } else if (p.sil > 0.5 && y < silH) {\n    const a = smoothstep(silH, silH - 0.004, y);\n    r = mix(r, mix(gnd[0] * 0.6, hor[0] * 0.38, 0.45), a);\n    g = mix(g, mix(gnd[1] * 0.6, hor[1] * 0.38, 0.45), a);\n    b = mix(b, mix(gnd[2] * 0.6, hor[2] * 0.38, 0.45), a);\n  }\n  return [Math.max(r, 0), Math.max(g, 0), Math.max(b, 0)];\n}\n\n// Equirectangular linear HDR pixels (exposure applied), row 0 = zenith.\nfunction renderEquirect(p, width) {\n  const height = width / 2;\n  const ctx = makeSkyContext(p);\n  const pixels = new Float32Array(width * height * 3);\n  const silHeights = new Float32Array(width);\n  const sinPhi = new Float64Array(width), cosPhi = new Float64Array(width);\n  for (let x = 0; x < width; x++) {\n    const phi = ((x + 0.5) / width - 0.5) * Math.PI * 2;\n    sinPhi[x] = Math.sin(phi); cosPhi[x] = Math.cos(phi);\n    silHeights[x] = silhouetteHeight(ctx, Math.atan2(cosPhi[x], sinPhi[x]));\n  }\n  for (let y = 0; y < height; y++) {\n    const theta = (0.5 - (y + 0.5) / height) * Math.PI;\n    const dy = Math.sin(theta), horiz = Math.cos(theta);\n    for (let x = 0; x < width; x++) {\n      const rgb = evalSky(ctx, horiz * sinPhi[x], dy, horiz * cosPhi[x], silHeights[x]);\n      const o = (y * width + x) * 3;\n      pixels[o] = rgb[0] * p.exp;\n      pixels[o + 1] = rgb[1] * p.exp;\n      pixels[o + 2] = rgb[2] * p.exp;\n    }\n  }\n  return { width: width, height: height, pixels: pixels };\n}\n\n// ---------------------------------------------------------------------------\n// Radiance .HDR writer with proper RLE scanlines (FORMAT=32-bit_rle_rgbe).\n// ---------------------------------------------------------------------------\nfunction buildHDR(p, width) {\n  const img = renderEquirect(p, width);\n  const W = img.width, H = img.height;\n  const header = Buffer.from(\n    \"#?RADIANCE\\n# Generated by Sky 3D Studio (MIT, Rama Nararya Anuraga)\\n\" +\n    \"# Preset: \" + p.id + \" (\" + p.name + \"), seed \" + p.seed + \"\\n\" +\n    \"FORMAT=32-bit_rle_rgbe\\n\\n-Y \" + H + \" +X \" + W + \"\\n\", \"ascii\");\n  const chunks = [header];\n  const scan = new Uint8Array(W * 4);\n  for (let y = 0; y < H; y++) {\n    for (let x = 0; x < W; x++) {\n      const o = (y * W + x) * 3;\n      const r = img.pixels[o], g = img.pixels[o + 1], b = img.pixels[o + 2];\n      const v = Math.max(r, g, b);\n      const d = x * 4;\n      if (v > 1e-32) {\n        const e = Math.ceil(Math.log2(v));\n        const sc = Math.pow(2, -e) * 255.999;\n        scan[d] = Math.min(255, Math.floor(r * sc));\n        scan[d + 1] = Math.min(255, Math.floor(g * sc));\n        scan[d + 2] = Math.min(255, Math.floor(b * sc));\n        scan[d + 3] = clamp(e + 128, 0, 255);\n      } else {\n        scan[d] = scan[d + 1] = scan[d + 2] = scan[d + 3] = 0;\n      }\n    }\n    const out = [2, 2, (W >> 8) & 0xff, W & 0xff];\n    for (let ch = 0; ch < 4; ch++) {\n      let i = 0;\n      const byteAt = (j) => scan[j * 4 + ch];\n      const runAt = (j) => {\n        let n = 1;\n        while (j + n < W && byteAt(j + n) === byteAt(j) && n < 127) n++;\n        return n;\n      };\n      while (i < W) {\n        const run = runAt(i);\n        if (run >= 4) {\n          out.push(128 + run, byteAt(i));\n          i += run;\n        } else {\n          const start = i;\n          i++;\n          while (i < W && i - start < 128 && runAt(i) < 4) i++;\n          out.push(i - start);\n          for (let j = start; j < i; j++) out.push(byteAt(j));\n        }\n      }\n    }\n    chunks.push(Buffer.from(out));\n  }\n  return Buffer.concat(chunks);\n}\n\n// ---------------------------------------------------------------------------\n// PNG writer (zlib built-in). LDR tone mapping matches the Studio:\n// ACES filmic + gamma 1/2.2.\n// ---------------------------------------------------------------------------\nconst CRC_TABLE = (() => {\n  const table = new Int32Array(256);\n  for (let n = 0; n < 256; n++) {\n    let c = n;\n    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;\n    table[n] = c;\n  }\n  return table;\n})();\nfunction crc32(buf) {\n  let c = 0xffffffff;\n  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);\n  return (c ^ 0xffffffff) >>> 0;\n}\nfunction pngChunk(type, data) {\n  const len = Buffer.alloc(4);\n  len.writeUInt32BE(data.length, 0);\n  const typeBuf = Buffer.from(type, \"ascii\");\n  const crc = Buffer.alloc(4);\n  crc.writeUInt32BE(crc32(Buffer.concat([typeBuf, data])), 0);\n  return Buffer.concat([len, typeBuf, data, crc]);\n}\nfunction acesByte(v) {\n  const c = (v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14);\n  return Math.round(Math.pow(clamp(c, 0, 1), 1 / 2.2) * 255);\n}\nfunction buildPNG(p, width) {\n  const img = renderEquirect(p, width);\n  const W = img.width, H = img.height;\n  const raw = Buffer.alloc(H * (1 + W * 3));\n  for (let y = 0; y < H; y++) {\n    const rowOff = y * (1 + W * 3);\n    raw[rowOff] = 0; // filter: None\n    for (let x = 0; x < W; x++) {\n      const o = (y * W + x) * 3;\n      const d = rowOff + 1 + x * 3;\n      raw[d] = acesByte(img.pixels[o]);\n      raw[d + 1] = acesByte(img.pixels[o + 1]);\n      raw[d + 2] = acesByte(img.pixels[o + 2]);\n    }\n  }\n  const ihdr = Buffer.alloc(13);\n  ihdr.writeUInt32BE(W, 0);\n  ihdr.writeUInt32BE(H, 4);\n  ihdr[8] = 8; // bit depth\n  ihdr[9] = 2; // color type: truecolor RGB\n  const text = Buffer.from(\n    \"Software\\0Sky 3D Studio (MIT, Rama Nararya Anuraga), preset \" + p.id + \", seed \" + p.seed, \"latin1\");\n  return Buffer.concat([\n    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),\n    pngChunk(\"IHDR\", ihdr),\n    pngChunk(\"tEXt\", text),\n    pngChunk(\"IDAT\", zlib.deflateSync(raw, { level: 6 })),\n    pngChunk(\"IEND\", Buffer.alloc(0))\n  ]);\n}\n\n// ---------------------------------------------------------------------------\n// SkyDome .GLB: inverted sphere (48x32, like the Studio) with the baked\n// equirect PNG as an unlit texture, double-sided.\n// ---------------------------------------------------------------------------\nfunction buildSkyDomeGLB(p, textureWidth, radius) {\n  const png = buildPNG(p, textureWidth);\n  const lonSegs = 48, latSegs = 32;\n  const vertCount = (lonSegs + 1) * (latSegs + 1);\n  const positions = new Float32Array(vertCount * 3);\n  const normals = new Float32Array(vertCount * 3);\n  const uvs = new Float32Array(vertCount * 2);\n  let v = 0;\n  for (let i = 0; i <= latSegs; i++) {\n    const polar = (i / latSegs) * Math.PI;\n    const dy = Math.cos(polar), horiz = Math.sin(polar);\n    for (let j = 0; j <= lonSegs; j++) {\n      const phi = (j / lonSegs - 0.5) * Math.PI * 2;\n      const dx = horiz * Math.sin(phi), dz = horiz * Math.cos(phi);\n      positions[v * 3] = dx * radius;\n      positions[v * 3 + 1] = dy * radius;\n      positions[v * 3 + 2] = dz * radius;\n      normals[v * 3] = -dx; normals[v * 3 + 1] = -dy; normals[v * 3 + 2] = -dz;\n      uvs[v * 2] = j / lonSegs;\n      uvs[v * 2 + 1] = i / latSegs;\n      v++;\n    }\n  }\n  const indices = new Uint32Array(lonSegs * latSegs * 6);\n  let k = 0;\n  for (let i = 0; i < latSegs; i++) {\n    for (let j = 0; j < lonSegs; j++) {\n      const a = i * (lonSegs + 1) + j, b = a + lonSegs + 1;\n      indices[k++] = a; indices[k++] = b; indices[k++] = a + 1;\n      indices[k++] = b; indices[k++] = b + 1; indices[k++] = a + 1;\n    }\n  }\n  const posBuf = Buffer.from(positions.buffer, positions.byteOffset, positions.byteLength);\n  const norBuf = Buffer.from(normals.buffer, normals.byteOffset, normals.byteLength);\n  const uvBuf = Buffer.from(uvs.buffer, uvs.byteOffset, uvs.byteLength);\n  const idxBuf = Buffer.from(indices.buffer, indices.byteOffset, indices.byteLength);\n  const parts = [posBuf, norBuf, uvBuf, idxBuf, png];\n  const offsets = [];\n  let total = 0;\n  for (const part of parts) {\n    offsets.push(total);\n    total += part.length;\n    total += (4 - (total % 4)) % 4;\n  }\n  const bin = Buffer.alloc(total);\n  parts.forEach((part, i) => part.copy(bin, offsets[i]));\n  const gltf = {\n    asset: {\n      version: \"2.0\",\n      generator: \"Sky 3D Studio MCP (MIT)\",\n      extras: { license: \"MIT\", presetId: p.id, seed: p.seed, author: \"Rama Nararya Anuraga (SAVOSARENTEAM)\" }\n    },\n    extensionsUsed: [\"KHR_materials_unlit\"],\n    scene: 0,\n    scenes: [{ name: \"SkyDome\", nodes: [0] }],\n    nodes: [{ name: \"SkyDome_\" + p.id, mesh: 0 }],\n    materials: [{\n      name: \"SkyDomeMaterial\",\n      doubleSided: true,\n      pbrMetallicRoughness: {\n        baseColorTexture: { index: 0 },\n        metallicFactor: 0,\n        roughnessFactor: 1\n      },\n      emissiveFactor: [1, 1, 1],\n      emissiveTexture: { index: 0 },\n      extensions: { KHR_materials_unlit: {} }\n    }],\n    meshes: [{\n      name: \"SkyDome_\" + p.id,\n      primitives: [{\n        attributes: { POSITION: 0, NORMAL: 1, TEXCOORD_0: 2 },\n        indices: 3,\n        material: 0\n      }]\n    }],\n    textures: [{ sampler: 0, source: 0 }],\n    samplers: [{ magFilter: 9729, minFilter: 9987, wrapS: 10497, wrapT: 33071 }],\n    images: [{ name: \"sky_\" + p.id, mimeType: \"image/png\", bufferView: 4 }],\n    buffers: [{ byteLength: bin.length }],\n    bufferViews: [\n      { buffer: 0, byteOffset: offsets[0], byteLength: posBuf.length, target: 34962 },\n      { buffer: 0, byteOffset: offsets[1], byteLength: norBuf.length, target: 34962 },\n      { buffer: 0, byteOffset: offsets[2], byteLength: uvBuf.length, target: 34962 },\n      { buffer: 0, byteOffset: offsets[3], byteLength: idxBuf.length, target: 34963 },\n      { buffer: 0, byteOffset: offsets[4], byteLength: png.length }\n    ],\n    accessors: [\n      { bufferView: 0, componentType: 5126, count: vertCount, type: \"VEC3\",\n        min: [-radius, -radius, -radius], max: [radius, radius, radius] },\n      { bufferView: 1, componentType: 5126, count: vertCount, type: \"VEC3\" },\n      { bufferView: 2, componentType: 5126, count: vertCount, type: \"VEC2\" },\n      { bufferView: 3, componentType: 5125, count: indices.length, type: \"SCALAR\" }\n    ]\n  };\n  let jsonBuf = Buffer.from(JSON.stringify(gltf), \"utf8\");\n  const padJson = (4 - (jsonBuf.length % 4)) % 4;\n  if (padJson) jsonBuf = Buffer.concat([jsonBuf, Buffer.alloc(padJson, 0x20)]);\n  const header = Buffer.alloc(12);\n  header.writeUInt32LE(0x46546c67, 0); // \"glTF\"\n  header.writeUInt32LE(2, 4);\n  header.writeUInt32LE(12 + 8 + jsonBuf.length + 8 + bin.length, 8);\n  const jsonHead = Buffer.alloc(8);\n  jsonHead.writeUInt32LE(jsonBuf.length, 0);\n  jsonHead.writeUInt32LE(0x4e4f534a, 4); // \"JSON\"\n  const binHead = Buffer.alloc(8);\n  binHead.writeUInt32LE(bin.length, 0);\n  binHead.writeUInt32LE(0x004e4942, 4); // \"BIN\\0\"\n  return Buffer.concat([header, jsonHead, jsonBuf, binHead, bin]);\n}\n\n// ---------------------------------------------------------------------------\n// Tools\n// ---------------------------------------------------------------------------\nconst RECIPE_SCHEMA = {\n  type: \"object\",\n  description: \"Optional Studio parameter overrides on top of the preset: seed, sil (0-5), \" +\n    \"elev, azim, sunSize, sunInt, exp, rayleigh, mie, fog, cCov, cDen, cScale, cWind, \" +\n    \"stars, milky, moon, aurora (numbers in Studio slider ranges), zenith/horizon/ground/cTint \" +\n    \"(#rrggbb), cirrus/lightning/twin (booleans). Unknown keys are rejected.\",\n  additionalProperties: true\n};\nconst OUTPUT_PATH_DESC =\n  \"Relative path inside the server output directory (SKY3D_OUTPUT_DIR, default ./sky3d-output), \" +\n  \"e.g. 'assets/sky/senja_jawa.hdr'. Escapes, absolute paths outside the root, and symlinks are rejected.\";\nconst OVERWRITE_SCHEMA = { type: \"boolean\", description: \"Replace the file if it already exists (default false).\" };\n\nconst TOOLS = [\n  {\n    name: \"list_sky_presets\",\n    title: \"List sky presets\",\n    description: \"List the 24 Sky 3D Studio world & Nusantara sky presets with their full recipe \" +\n      \"parameters. Optionally filter by category (Nusantara, Day & Golden, Night & Cosmic, \" +\n      \"Storm & Moody, Fantasy & Sci-Fi) or a free-text query. Read-only.\",\n    inputSchema: {\n      type: \"object\",\n      properties: {\n        category: { type: \"string\", description: \"Substring match on category, case-insensitive.\" },\n        query: { type: \"string\", description: \"Substring match on id/name/category, case-insensitive.\" },\n        limit: { type: \"integer\", minimum: 1, maximum: 24, description: \"Max presets to return (default 24).\" }\n      },\n      additionalProperties: false\n    },\n    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }\n  },\n  {\n    name: \"generate_sky_hdr\",\n    title: \"Generate sky .hdr\",\n    description: \"Generate a true 32-bit Radiance RGBE equirectangular .hdr sky (RLE scanlines) \" +\n      \"directly to disk for Blender/Godot/Three.js environment lighting. \" + OUTPUT_PATH_DESC +\n      \" Existing files are kept unless overwrite is true.\",\n    inputSchema: {\n      type: \"object\",\n      properties: {\n        presetId: { type: \"string\", description: \"Preset ID from list_sky_presets, e.g. 'senja_jawa'.\" },\n        outputPath: { type: \"string\", description: OUTPUT_PATH_DESC + \" Must end in .hdr.\" },\n        width: { type: \"integer\", minimum: 256, maximum: 4096, description: \"Equirect width in px, even; height = width/2 (default 1024).\" },\n        seed: { type: \"integer\", minimum: 0, maximum: 4294967295, description: \"Cloud/star variation seed (default 4281).\" },\n        recipe: RECIPE_SCHEMA,\n        overwrite: OVERWRITE_SCHEMA\n      },\n      required: [\"presetId\", \"outputPath\"],\n      additionalProperties: false\n    },\n    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }\n  },\n  {\n    name: \"generate_sky_png\",\n    title: \"Generate sky .png\",\n    description: \"Generate a 360 equirectangular .png sky panorama (ACES tone-mapped) directly to \" +\n      \"disk, e.g. for Godot PanoramaSky on mobile. \" + OUTPUT_PATH_DESC +\n      \" Existing files are kept unless overwrite is true.\",\n    inputSchema: {\n      type: \"object\",\n      properties: {\n        presetId: { type: \"string\", description: \"Preset ID from list_sky_presets, e.g. 'siang_tropis'.\" },\n        outputPath: { type: \"string\", description: OUTPUT_PATH_DESC + \" Must end in .png.\" },\n        width: { type: \"integer\", minimum: 256, maximum: 4096, description: \"Equirect width in px, even; height = width/2 (default 1024).\" },\n        seed: { type: \"integer\", minimum: 0, maximum: 4294967295, description: \"Cloud/star variation seed (default 4281).\" },\n        recipe: RECIPE_SCHEMA,\n        overwrite: OVERWRITE_SCHEMA\n      },\n      required: [\"presetId\", \"outputPath\"],\n      additionalProperties: false\n    },\n    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }\n  },\n  {\n    name: \"generate_skydome_glb\",\n    title: \"Generate SkyDome .glb\",\n    description: \"Generate a SkyDome glTF 2.0 binary (.glb): inverted 48x32 sphere with the baked \" +\n      \"equirect sky as an unlit texture, double-sided. \" + OUTPUT_PATH_DESC +\n      \" Existing files are kept unless overwrite is true.\",\n    inputSchema: {\n      type: \"object\",\n      properties: {\n        presetId: { type: \"string\", description: \"Preset ID from list_sky_presets, e.g. 'malam_desa'.\" },\n        outputPath: { type: \"string\", description: OUTPUT_PATH_DESC + \" Must end in .glb.\" },\n        textureWidth: { type: \"integer\", minimum: 256, maximum: 2048, description: \"Baked texture width in px, even (default 1024).\" },\n        radius: { type: \"number\", minimum: 10, maximum: 500, description: \"Dome radius in meters (default 50).\" },\n        seed: { type: \"integer\", minimum: 0, maximum: 4294967295, description: \"Cloud/star variation seed (default 4281).\" },\n        recipe: RECIPE_SCHEMA,\n        overwrite: OVERWRITE_SCHEMA\n      },\n      required: [\"presetId\", \"outputPath\"],\n      additionalProperties: false\n    },\n    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }\n  }\n];\n\nfunction toolResult(structured, text) {\n  return {\n    content: [{ type: \"text\", text: text || JSON.stringify(structured, null, 2) }],\n    structuredContent: structured,\n    isError: false\n  };\n}\n\nfunction checkWidth(v, name, min, max, fallback) {\n  if (v === undefined) return fallback;\n  if (!Number.isInteger(v) || v < min || v > max || v % 2 !== 0) {\n    throw new ToolError(name + \" must be an even integer between \" + min + \" and \" + max + \".\");\n  }\n  return v;\n}\n\nfunction callTool(name, args) {\n  if (name === \"list_sky_presets\") {\n    checkArgs(args, [\"category\", \"query\", \"limit\"], []);\n    let res = SKY_PRESETS;\n    if (args.category !== undefined) {\n      const q = checkString(args.category, \"category\", 64).toLowerCase();\n      res = res.filter((p) => p.category.toLowerCase().includes(q));\n    }\n    if (args.query !== undefined) {\n      const q = checkString(args.query, \"query\", 64).toLowerCase();\n      res = res.filter((p) =>\n        p.id.includes(q) || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q));\n    }\n    let limit = 24;\n    if (args.limit !== undefined) {\n      if (!Number.isInteger(args.limit) || args.limit < 1 || args.limit > 24) {\n        throw new ToolError(\"limit must be an integer between 1 and 24.\");\n      }\n      limit = args.limit;\n    }\n    const presets = res.slice(0, limit);\n    return toolResult({ count: presets.length, total: SKY_PRESETS.length, presets: presets });\n  }\n  if (name === \"generate_sky_hdr\" || name === \"generate_sky_png\") {\n    checkArgs(args, [\"presetId\", \"outputPath\", \"width\", \"seed\", \"recipe\", \"overwrite\"],\n      [\"presetId\", \"outputPath\"]);\n    const base = findPreset(args.presetId);\n    const p = applyRecipe(base, args.recipe, args.seed);\n    const width = checkWidth(args.width, \"width\", 256, 4096, 1024);\n    const overwrite = args.overwrite === undefined ? false : checkBool(args.overwrite, \"overwrite\");\n    const isHdr = name === \"generate_sky_hdr\";\n    const out = resolveOutput(args.outputPath, isHdr ? \".hdr\" : \".png\");\n    const data = isHdr ? buildHDR(p, width) : buildPNG(p, width);\n    writeFileSafely(out, data, overwrite);\n    const structured = {\n      presetId: p.id, name: p.name, seed: p.seed,\n      format: isHdr ? \"Radiance RGBE (.hdr)\" : \"PNG equirectangular panorama (.png)\",\n      width: width, height: width / 2, bytes: data.length,\n      outputPath: out, license: \"MIT\"\n    };\n    return toolResult(structured,\n      \"Generated \" + p.name + \" \" + (isHdr ? \"HDR\" : \"PNG\") + \" (\" + width + \"x\" + (width / 2) +\n      \", seed \" + p.seed + \", \" + data.length + \" bytes) -> \" + out);\n  }\n  if (name === \"generate_skydome_glb\") {\n    checkArgs(args, [\"presetId\", \"outputPath\", \"textureWidth\", \"radius\", \"seed\", \"recipe\", \"overwrite\"],\n      [\"presetId\", \"outputPath\"]);\n    const base = findPreset(args.presetId);\n    const p = applyRecipe(base, args.recipe, args.seed);\n    const textureWidth = checkWidth(args.textureWidth, \"textureWidth\", 256, 2048, 1024);\n    const radius = args.radius === undefined ? 50 : checkNumber(args.radius, \"radius\", 10, 500);\n    const overwrite = args.overwrite === undefined ? false : checkBool(args.overwrite, \"overwrite\");\n    const out = resolveOutput(args.outputPath, \".glb\");\n    const data = buildSkyDomeGLB(p, textureWidth, radius);\n    writeFileSafely(out, data, overwrite);\n    const structured = {\n      presetId: p.id, name: p.name, seed: p.seed,\n      format: \"glTF 2.0 binary SkyDome (.glb)\",\n      textureWidth: textureWidth, textureHeight: textureWidth / 2, radius: radius,\n      bytes: data.length, outputPath: out, license: \"MIT\"\n    };\n    return toolResult(structured,\n      \"Generated \" + p.name + \" SkyDome GLB (texture \" + textureWidth + \"x\" + (textureWidth / 2) +\n      \", radius \" + radius + \", seed \" + p.seed + \", \" + data.length + \" bytes) -> \" + out);\n  }\n  throw new ToolError(\"Unknown tool '\" + name + \"'. Available: \" + TOOLS.map((t) => t.name).join(\", \") + \".\");\n}\n\n// ---------------------------------------------------------------------------\n// JSON-RPC 2.0 over stdio (newline-delimited).\n// Dual-era: legacy initialize handshake (2024-11-05 .. 2025-11-25) and\n// stateless server/discover + per-request _meta version (2026-07-28).\n// ---------------------------------------------------------------------------\nconst INSTRUCTIONS =\n  \"Sky 3D Studio generates procedural skies from 24 world & Nusantara presets. \" +\n  \"Call list_sky_presets first to get valid preset IDs and recipes, then generate_sky_hdr, \" +\n  \"generate_sky_png, or generate_skydome_glb with a relative outputPath inside the output \" +\n  \"directory (\" + OUTPUT_ROOT + \"). Files are never overwritten unless overwrite: true is passed.\";\n\nfunction send(obj) {\n  process.stdout.write(JSON.stringify(obj) + \"\\n\");\n}\nfunction sendResult(id, result) { send({ jsonrpc: \"2.0\", id: id, result: result }); }\nfunction sendError(id, code, message, data) {\n  const error = { code: code, message: message };\n  if (data !== undefined) error.data = data;\n  send({ jsonrpc: \"2.0\", id: id, error: error });\n}\n\nfunction handleMessage(msg) {\n  if (!isPlainObject(msg) || msg.jsonrpc !== \"2.0\" || typeof msg.method !== \"string\") {\n    if (isPlainObject(msg) && msg.id !== undefined) {\n      sendError(msg.id, -32600, \"Invalid Request: expected JSON-RPC 2.0 with a method.\");\n    }\n    return;\n  }\n  const isNotification = msg.id === undefined || msg.id === null;\n  const id = msg.id;\n  const params = isPlainObject(msg.params) ? msg.params : {};\n  const meta = isPlainObject(params._meta) ? params._meta : {};\n  const requestedVersion = meta[\"io.modelcontextprotocol/protocolVersion\"];\n  const isModern = requestedVersion === \"2026-07-28\";\n\n  if (requestedVersion !== undefined && !SUPPORTED_VERSIONS.includes(requestedVersion)) {\n    if (!isNotification) {\n      sendError(id, -32022, \"Unsupported protocol version: \" + requestedVersion,\n        { supportedVersions: SUPPORTED_VERSIONS });\n    }\n    return;\n  }\n\n  try {\n    switch (msg.method) {\n      case \"server/discover\":\n        if (!isNotification) {\n          sendResult(id, {\n            resultType: \"complete\",\n            supportedVersions: SUPPORTED_VERSIONS,\n            capabilities: { tools: { listChanged: false } },\n            instructions: INSTRUCTIONS,\n            _meta: { \"io.modelcontextprotocol/serverInfo\": SERVER_INFO },\n            ttlMs: 3600000,\n            cacheScope: \"public\"\n          });\n        }\n        return;\n      case \"initialize\": {\n        if (isNotification) return;\n        const clientVersion = params.protocolVersion;\n        const negotiated = SUPPORTED_VERSIONS.includes(clientVersion) && clientVersion !== \"2026-07-28\"\n          ? clientVersion\n          : LEGACY_FALLBACK_VERSION;\n        sendResult(id, {\n          protocolVersion: negotiated,\n          capabilities: { tools: { listChanged: false } },\n          serverInfo: SERVER_INFO,\n          instructions: INSTRUCTIONS\n        });\n        return;\n      }\n      case \"ping\":\n        if (!isNotification) sendResult(id, isModern ? { resultType: \"complete\" } : {});\n        return;\n      case \"tools/list\": {\n        if (isNotification) return;\n        const result = { tools: TOOLS };\n        if (isModern) { result.resultType = \"complete\"; result.ttlMs = 3600000; result.cacheScope = \"public\"; }\n        sendResult(id, result);\n        return;\n      }\n      case \"tools/call\": {\n        if (isNotification) return;\n        const name = params.name;\n        const args = params.arguments === undefined ? {} : params.arguments;\n        if (typeof name !== \"string\") {\n          sendError(id, -32602, \"Invalid params: tools/call requires a string 'name'.\");\n          return;\n        }\n        let result;\n        try {\n          result = callTool(name, args);\n        } catch (e) {\n          // Tool execution errors are results with isError, so the model\n          // can read the message and correct its next call.\n          result = {\n            content: [{ type: \"text\", text: \"Error: \" + (e && e.message ? e.message : String(e)) }],\n            isError: true\n          };\n        }\n        if (isModern) result.resultType = \"complete\";\n        sendResult(id, result);\n        return;\n      }\n      default:\n        if (!isNotification) sendError(id, -32601, \"Method not found: \" + msg.method);\n        return;\n    }\n  } catch (e) {\n    if (!isNotification) {\n      sendError(id, -32603, \"Internal error: \" + (e && e.message ? e.message : String(e)));\n    }\n  }\n}\n\nlet buffer = \"\";\nprocess.stdin.setEncoding(\"utf8\");\nprocess.stdin.on(\"data\", (chunk) => {\n  buffer += chunk;\n  if (Buffer.byteLength(buffer, \"utf8\") > MAX_LINE_BYTES && !buffer.includes(\"\\n\")) {\n    console.error(\"sky3d-world-mcp: dropping oversized message (>1 MiB without newline).\");\n    buffer = \"\";\n    return;\n  }\n  let nl;\n  while ((nl = buffer.indexOf(\"\\n\")) >= 0) {\n    const line = buffer.slice(0, nl).trim();\n    buffer = buffer.slice(nl + 1);\n    if (!line) continue;\n    let msg;\n    try {\n      msg = JSON.parse(line);\n    } catch (e) {\n      sendError(null, -32700, \"Parse error: line is not valid JSON.\");\n      continue;\n    }\n    // Legacy 2025-03-26 clients may batch; answer each message in order.\n    if (Array.isArray(msg)) {\n      for (const item of msg) handleMessage(item);\n    } else {\n      handleMessage(msg);\n    }\n  }\n});\nprocess.stdin.on(\"end\", () => process.exit(0));\nconsole.error(\"sky3d-world-mcp v\" + SERVER_INFO.version + \" (MIT, zero-dependency) on stdio; output root: \" + OUTPUT_ROOT);\n";
+
+        const MCP_SERVER_PATH = "/ABSOLUTE/PATH/TO/sky-3d-studio/mcp/sky3d-mcp-server.mjs";
+        const MCP_OUTPUT_DIR = "/ABSOLUTE/PATH/TO/your-project";
+        const stdioEntry = () => ({ command: "node", args: [MCP_SERVER_PATH], env: { SKY3D_OUTPUT_DIR: MCP_OUTPUT_DIR } });
+        const HERMES_YAML = [
+            "# Append to ~/.hermes/config.yaml",
+            "mcp_servers:",
+            "  sky3d:",
+            "    command: node",
+            "    args:",
+            '      - "' + MCP_SERVER_PATH + '"',
+            "    env:",
+            '      SKY3D_OUTPUT_DIR: "' + MCP_OUTPUT_DIR + '"'
+        ].join("\n");
+        const HERMES_JSON = JSON.stringify({ mcpServers: { sky3d: stdioEntry() } }, null, 2);
+        const MUSE_JSON = JSON.stringify({ mcpServers: { sky3d: stdioEntry() } }, null, 2);
+        const CLAUDE_CMD = "claude mcp add --scope user --env SKY3D_OUTPUT_DIR=" + MCP_OUTPUT_DIR +
+            " --transport stdio sky3d -- node " + MCP_SERVER_PATH;
+        const CLAUDE_JSON = JSON.stringify({ mcpServers: { sky3d: Object.assign({ type: "stdio" }, stdioEntry()) } }, null, 2);
+        const CLAUDE_DESKTOP_JSON = JSON.stringify({ mcpServers: { sky3d: stdioEntry() } }, null, 2);
+        const CODEX_CMD = "codex mcp add sky3d --env SKY3D_OUTPUT_DIR=" + MCP_OUTPUT_DIR + " -- node " + MCP_SERVER_PATH;
+        const CODEX_TOML = [
+            "# Append to ~/.codex/config.toml (all projects)",
+            "# or <repo>/.codex/config.toml (trusted projects only)",
+            "[mcp_servers.sky3d]",
+            'command = "node"',
+            'args = ["' + MCP_SERVER_PATH + '"]',
+            'cwd = "' + MCP_OUTPUT_DIR + '"',
+            "",
+            "[mcp_servers.sky3d.env]",
+            'SKY3D_OUTPUT_DIR = "' + MCP_OUTPUT_DIR + '"'
+        ].join("\n");
+
+        document.getElementById('code-pkg').textContent = PKG_JSON;
+        document.getElementById('code-server').textContent = SERVER_SCRIPT;
+        document.getElementById('code-hermes-yaml').textContent = HERMES_YAML;
+        document.getElementById('code-hermes-json').textContent = HERMES_JSON;
+        document.getElementById('code-muse-json').textContent = MUSE_JSON;
+        document.getElementById('code-claude-cmd').textContent = CLAUDE_CMD;
+        document.getElementById('code-claude-json').textContent = CLAUDE_JSON;
+        document.getElementById('code-claude-desktop').textContent = CLAUDE_DESKTOP_JSON;
+        document.getElementById('code-codex-cmd').textContent = CODEX_CMD;
+        document.getElementById('code-codex-toml').textContent = CODEX_TOML;
+
+        function getCleanRecipe() {
+            return {
+                presetId: state.presetId, seed: state.seed, elev: state.elev, azim: state.azim,
+                sunSize: state.sunSize, sunInt: state.sunInt, exp: state.exp, rayleigh: state.rayleigh,
+                mie: state.mie, fog: state.fog, zenith: state.zenith, horizon: state.horizon, ground: state.ground,
+                cCov: state.cCov, cDen: state.cDen, cScale: state.cScale, cWind: state.cWind, cTint: state.cTint,
+                cirrus: state.cirrus, stars: state.stars, milky: state.milky, moon: state.moon, aurora: state.aurora,
+                lightning: state.lightning, sil: state.sil, twin: state.twin
+            };
+        }
+
+        function updateLiveRecipeUI() {
+            document.getElementById('textarea-live-json').value = JSON.stringify(getCleanRecipe(), null, 2);
+            document.getElementById('code-tool-call').textContent = JSON.stringify({
+                tool: "generate_sky_hdr",
+                arguments: {
+                    presetId: state.presetId,
+                    outputPath: `assets/sky/${state.presetId}.hdr`,
+                    width: parseInt(document.getElementById('sel-hdr-res').value, 10) || 2048,
+                    seed: state.seed
+                }
+            }, null, 2);
+        }
+
+        function copyText(str, msg = 'Copied!') {
+            const ta = document.createElement('textarea');
+            ta.value = str; ta.style.position = 'fixed'; ta.style.opacity = '0';
+            document.body.appendChild(ta); ta.select();
+            try { document.execCommand('copy'); showToast(msg); } catch { showToast('Copy failed.'); }
+            document.body.removeChild(ta);
+        }
+
+        // =========================================================================
+        // 7. UI BINDINGS & PRESET BROWSER
+        // =========================================================================
+        let activeCat = 'All', searchQ = '';
+
+        function renderPresetList() {
+            const list = document.getElementById('preset-list');
+            const filtered = SKY_PRESETS.filter(p => {
+                const mc = activeCat === 'All' || p.category === activeCat;
+                const q = searchQ.toLowerCase();
+                const ms = !q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
+                return mc && ms;
+            });
+            document.getElementById('preset-count').textContent = filtered.length;
+            list.replaceChildren();
+            filtered.forEach(p => {
+                const sel = p.id === state.presetId;
+                const btn = document.createElement('button');
+                btn.className = `w-full text-left px-2.5 py-2 rounded-xl border transition-all flex items-center gap-2.5 ${
+                    sel ? 'bg-indigo-500/15 border-indigo-500/60 shadow-sm' : 'bg-studio-bg/60 dark:bg-studio-darkBg/60 border-studio-border dark:border-studio-darkBorder hover:border-indigo-500/40'
+                }`;
+                const swatch = document.createElement('div');
+                swatch.className = 'w-8 h-8 rounded-lg shrink-0 border border-white/20 shadow-inner';
+                swatch.style.background = `linear-gradient(180deg, ${p.zenith} 0%, ${p.horizon} 65%, ${p.ground} 100%)`;
+                const label = document.createElement('div');
+                label.className = 'min-w-0 flex-1';
+                const nameEl = document.createElement('div');
+                nameEl.className = 'text-xs font-bold text-slate-900 dark:text-white truncate';
+                nameEl.textContent = p.name;
+                const metaEl = document.createElement('div');
+                metaEl.className = 'text-[10px] text-slate-500 dark:text-slate-400 truncate';
+                metaEl.textContent = `${p.category} · ${p.elev}°`;
+                label.append(nameEl, metaEl);
+                btn.append(swatch, label);
+                btn.addEventListener('click', () => loadPreset(p));
+                list.appendChild(btn);
+            });
+        }
+
+        function syncInspector() {
+            const set = (id, vid, val, fmt) => { document.getElementById(id).value = val; if (vid) document.getElementById(vid).textContent = fmt(val); };
+            set('sl-elev', 'val-elev', state.elev, v => `${v}°`);
+            set('sl-azim', 'val-azim', state.azim, v => `${v}°`);
+            set('sl-sunSize', 'val-sunSize', state.sunSize, v => Number(v).toFixed(2));
+            set('sl-sunInt', 'val-sunInt', state.sunInt, v => Number(v).toFixed(2));
+            set('sl-exp', 'val-exp', state.exp, v => Number(v).toFixed(2));
+            set('sl-rayleigh', 'val-rayleigh', state.rayleigh, v => Number(v).toFixed(2));
+            set('sl-mie', 'val-mie', state.mie, v => Number(v).toFixed(2));
+            set('sl-fog', 'val-fog', state.fog, v => Number(v).toFixed(2));
+            document.getElementById('col-zenith').value = state.zenith;
+            document.getElementById('col-horizon').value = state.horizon;
+            document.getElementById('col-ground').value = state.ground;
+            document.getElementById('sel-silhouette').value = state.sil;
+            set('sl-cCov', 'val-cCov', state.cCov, v => Number(v).toFixed(2));
+            set('sl-cDen', 'val-cDen', state.cDen, v => Number(v).toFixed(2));
+            set('sl-cScale', 'val-cScale', state.cScale, v => Number(v).toFixed(2));
+            set('sl-cWind', 'val-cWind', state.cWind, v => Number(v).toFixed(2));
+            document.getElementById('col-cloud').value = state.cTint;
+            document.getElementById('chk-cirrus').checked = state.cirrus;
+            set('sl-stars', 'val-stars', state.stars, v => Number(v).toFixed(2));
+            set('sl-milky', 'val-milky', state.milky, v => Number(v).toFixed(2));
+            set('sl-moon', 'val-moon', state.moon, v => Number(v).toFixed(2));
+            set('sl-aurora', 'val-aurora', state.aurora, v => Number(v).toFixed(2));
+            document.getElementById('chk-lightning').checked = state.lightning;
+        }
+
+        function loadPreset(p) {
+            Object.assign(state, {
+                presetId: p.id, elev: p.elev, azim: p.azim, sunSize: p.sunSize, sunInt: p.sunInt, exp: p.exp,
+                rayleigh: p.rayleigh, mie: p.mie, fog: p.fog, zenith: p.zenith, horizon: p.horizon, ground: p.ground,
+                cCov: p.cCov, cDen: p.cDen, cScale: p.cScale, cWind: p.cWind, cTint: p.cTint, cirrus: p.cirrus,
+                stars: p.stars, milky: p.milky, moon: p.moon, aurora: p.aurora, lightning: p.lightning, sil: p.sil, twin: p.twin
+            });
+            document.getElementById('hud-name').textContent = p.name;
+            document.getElementById('hud-cat').textContent = p.category;
+            syncInspector();
+            syncUniformsFromState();
+            renderPresetList();
+        }
+
+        document.getElementById('preset-search').addEventListener('input', e => { searchQ = e.target.value; renderPresetList(); });
+        document.querySelectorAll('.cat-pill').forEach(p => {
+            p.addEventListener('click', () => {
+                activeCat = p.dataset.cat;
+                document.querySelectorAll('.cat-pill').forEach(b => {
+                    const act = b.dataset.cat === activeCat;
+                    b.className = act ? 'cat-pill px-2 py-0.5 rounded-md text-[10px] font-semibold bg-indigo-500 text-white' : 'cat-pill px-2 py-0.5 rounded-md text-[10px] font-medium bg-studio-bg dark:bg-studio-darkBg text-slate-600 dark:text-slate-300 border border-studio-border dark:border-studio-darkBorder';
+                });
+                renderPresetList();
+            });
+        });
+
+        const bindSl = (id, key, vid, fmt) => {
+            document.getElementById(id).addEventListener('input', e => {
+                state[key] = parseFloat(e.target.value);
+                document.getElementById(vid).textContent = fmt(state[key]);
+                syncUniformsFromState();
+            });
+        };
+        bindSl('sl-elev', 'elev', 'val-elev', v => `${Math.round(v)}°`);
+        bindSl('sl-azim', 'azim', 'val-azim', v => `${Math.round(v)}°`);
+        bindSl('sl-sunSize', 'sunSize', 'val-sunSize', v => v.toFixed(2));
+        bindSl('sl-sunInt', 'sunInt', 'val-sunInt', v => v.toFixed(2));
+        bindSl('sl-exp', 'exp', 'val-exp', v => v.toFixed(2));
+        bindSl('sl-rayleigh', 'rayleigh', 'val-rayleigh', v => v.toFixed(2));
+        bindSl('sl-mie', 'mie', 'val-mie', v => v.toFixed(2));
+        bindSl('sl-fog', 'fog', 'val-fog', v => v.toFixed(2));
+        bindSl('sl-cCov', 'cCov', 'val-cCov', v => v.toFixed(2));
+        bindSl('sl-cDen', 'cDen', 'val-cDen', v => v.toFixed(2));
+        bindSl('sl-cScale', 'cScale', 'val-cScale', v => v.toFixed(2));
+        bindSl('sl-cWind', 'cWind', 'val-cWind', v => v.toFixed(2));
+        bindSl('sl-stars', 'stars', 'val-stars', v => v.toFixed(2));
+        bindSl('sl-milky', 'milky', 'val-milky', v => v.toFixed(2));
+        bindSl('sl-moon', 'moon', 'val-moon', v => v.toFixed(2));
+        bindSl('sl-aurora', 'aurora', 'val-aurora', v => v.toFixed(2));
+
+        document.getElementById('col-zenith').addEventListener('input', e => { state.zenith = e.target.value; syncUniformsFromState(); });
+        document.getElementById('col-horizon').addEventListener('input', e => { state.horizon = e.target.value; syncUniformsFromState(); });
+        document.getElementById('col-ground').addEventListener('input', e => { state.ground = e.target.value; syncUniformsFromState(); });
+        document.getElementById('col-cloud').addEventListener('input', e => { state.cTint = e.target.value; syncUniformsFromState(); });
+        document.getElementById('sel-silhouette').addEventListener('change', e => { state.sil = parseInt(e.target.value, 10); syncUniformsFromState(); });
+        document.getElementById('chk-cirrus').addEventListener('change', e => { state.cirrus = e.target.checked; syncUniformsFromState(); });
+        document.getElementById('chk-lightning').addEventListener('change', e => { state.lightning = e.target.checked; });
+        document.getElementById('btn-header-seed').addEventListener('click', () => { state.seed = Math.floor(Math.random() * 99999); syncUniformsFromState(); showToast(`Seed: ${state.seed}`); });
+
+        // Viewport Toggles
+        document.getElementById('sl-fov').addEventListener('input', e => {
+            state.fov = parseInt(e.target.value, 10);
+            document.getElementById('val-fov').textContent = `${state.fov}°`;
+            camera.fov = state.fov; camera.updateProjectionMatrix();
+        });
+        document.getElementById('btn-orbit').addEventListener('click', e => {
+            state.autoOrbit = !state.autoOrbit; controls.autoRotate = state.autoOrbit; controls.autoRotateSpeed = 1.0;
+            e.currentTarget.classList.toggle('bg-indigo-500/20', state.autoOrbit);
+            e.currentTarget.classList.toggle('text-indigo-500', state.autoOrbit);
+        });
+        document.getElementById('btn-ibl').addEventListener('click', e => {
+            state.showIBL = !state.showIBL; iblGroup.visible = state.showIBL;
+            e.currentTarget.classList.toggle('bg-indigo-500/20', state.showIBL);
+        });
+        document.getElementById('btn-water').addEventListener('click', e => {
+            state.showWater = !state.showWater; waterMesh.visible = state.showWater;
+            e.currentTarget.classList.toggle('bg-indigo-500/20', state.showWater);
+        });
+        document.getElementById('btn-reset').addEventListener('click', () => {
+            camera.position.set(0, 1.8, 7.5); controls.target.set(0, 1.2, 0); controls.update();
+        });
+
+        // Theme & Mobile Sidebars
+        document.getElementById('btn-theme').addEventListener('click', () => {
+            state.darkMode = !state.darkMode;
+            document.documentElement.classList.toggle('dark', state.darkMode);
+            document.getElementById('icon-moon').classList.toggle('hidden', state.darkMode);
+            document.getElementById('icon-sun').classList.toggle('hidden', !state.darkMode);
+        });
+        document.getElementById('btn-toggle-left').addEventListener('click', () => {
+            document.getElementById('left-sidebar').classList.toggle('-translate-x-full');
+            document.getElementById('right-sidebar').classList.add('translate-x-full');
+        });
+        document.getElementById('btn-toggle-right').addEventListener('click', () => {
+            document.getElementById('right-sidebar').classList.toggle('translate-x-full');
+            document.getElementById('left-sidebar').classList.add('-translate-x-full');
+        });
+
+        // MCP Modal
+        const mcpModal = document.getElementById('mcp-modal');
+        const openMCP = (tab = 'server') => {
+            mcpModal.classList.remove('hidden'); mcpModal.classList.add('flex');
+            updateLiveRecipeUI();
+            document.querySelector(`.mcp-tab-btn[data-mcptab="${tab}"]`)?.click();
+        };
+        document.getElementById('btn-open-mcp').addEventListener('click', () => openMCP('server'));
+        document.getElementById('btn-sync-mcp').addEventListener('click', () => openMCP('sync'));
+        document.getElementById('btn-close-mcp').addEventListener('click', () => { mcpModal.classList.add('hidden'); mcpModal.classList.remove('flex'); });
+        mcpModal.addEventListener('click', e => { if (e.target === mcpModal) { mcpModal.classList.add('hidden'); mcpModal.classList.remove('flex'); } });
+
+        document.querySelectorAll('.mcp-tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const t = btn.dataset.mcptab;
+                document.querySelectorAll('.mcp-tab-btn').forEach(b => {
+                    const act = b.dataset.mcptab === t;
+                    b.className = act ? 'mcp-tab-btn px-3.5 py-2 text-xs font-semibold border-b-2 border-indigo-500 text-indigo-600 dark:text-indigo-400 whitespace-nowrap' : 'mcp-tab-btn px-3.5 py-2 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 whitespace-nowrap';
+                });
+                document.querySelectorAll('.mcp-panel').forEach(p => p.classList.add('hidden'));
+                document.getElementById(`mcptab-${t}`).classList.remove('hidden');
+            });
+        });
+
+        document.getElementById('btn-dl-pkg').addEventListener('click', () => downloadBlob(PKG_JSON, 'package.json', 'application/json'));
+        document.getElementById('btn-dl-server').addEventListener('click', () => downloadBlob(SERVER_SCRIPT, 'sky3d-mcp-server.mjs', 'text/javascript'));
+        document.getElementById('btn-copy-pkg').addEventListener('click', () => copyText(PKG_JSON, 'Copied package.json'));
+        document.getElementById('btn-copy-server').addEventListener('click', () => copyText(SERVER_SCRIPT, 'Copied sky3d-mcp-server.mjs'));
+        document.getElementById('btn-copy-hermes-yaml').addEventListener('click', () => copyText(HERMES_YAML, 'Copied Hermes YAML'));
+        document.getElementById('btn-copy-hermes-json').addEventListener('click', () => copyText(HERMES_JSON, 'Copied Hermes JSON'));
+        document.getElementById('btn-copy-muse-json').addEventListener('click', () => copyText(MUSE_JSON, 'Copied Muse mcp.json'));
+        document.getElementById('btn-copy-claude-cmd').addEventListener('click', () => copyText(CLAUDE_CMD, 'Copied Claude Code command'));
+        document.getElementById('btn-copy-claude-json').addEventListener('click', () => copyText(CLAUDE_JSON, 'Copied Claude Code .mcp.json'));
+        document.getElementById('btn-copy-claude-desktop').addEventListener('click', () => copyText(CLAUDE_DESKTOP_JSON, 'Copied Claude Desktop JSON'));
+        document.getElementById('btn-copy-codex-cmd').addEventListener('click', () => copyText(CODEX_CMD, 'Copied Codex command'));
+        document.getElementById('btn-copy-codex-toml').addEventListener('click', () => copyText(CODEX_TOML, 'Copied Codex config.toml'));
+        document.getElementById('btn-export-recipe').addEventListener('click', () => copyText(JSON.stringify(getCleanRecipe(), null, 2), 'Copied Sky Recipe JSON'));
+        document.getElementById('btn-copy-live-json').addEventListener('click', () => copyText(document.getElementById('textarea-live-json').value, 'Copied Live JSON'));
+        document.getElementById('btn-copy-tool-call').addEventListener('click', () => copyText(document.getElementById('code-tool-call').textContent, 'Copied MCP Tool Call'));
+
+        document.getElementById('btn-load-live-json').addEventListener('click', () => {
+            try {
+                const recipe = JSON.parse(document.getElementById('textarea-live-json').value);
+                if (!recipe || typeof recipe !== 'object' || Array.isArray(recipe)) throw new Error('not an object');
+                // Whitelist + slider ranges, same contract as the MCP server.
+                const ranges = { elev: [-15, 90], azim: [0, 360], sunSize: [0.3, 4], sunInt: [0, 3], exp: [0.4, 2.2], rayleigh: [0.1, 3], mie: [0, 2.5], fog: [0.02, 0.8], cCov: [0, 1], cDen: [0.1, 1.5], cScale: [0.8, 5], cWind: [0, 2], stars: [0, 2], milky: [0, 1.5], moon: [0, 2], aurora: [0, 2] };
+                const colors = ['zenith', 'horizon', 'ground', 'cTint'];
+                const bools = ['cirrus', 'lightning', 'twin'];
+                for (const [key, v] of Object.entries(recipe)) {
+                    if (key === 'presetId') {
+                        if (!SKY_PRESETS.some(p => p.id === v)) throw new Error('unknown presetId');
+                        state.presetId = v;
+                    } else if (key === 'seed') {
+                        if (!Number.isInteger(v) || v < 0 || v > 4294967295) throw new Error('bad seed');
+                        state.seed = v;
+                    } else if (key === 'sil') {
+                        if (!Number.isInteger(v) || v < 0 || v > 5) throw new Error('bad sil');
+                        state.sil = v;
+                    } else if (Object.prototype.hasOwnProperty.call(ranges, key)) {
+                        const [lo, hi] = ranges[key];
+                        if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi) throw new Error('bad ' + key);
+                        state[key] = v;
+                    } else if (colors.includes(key)) {
+                        if (typeof v !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(v)) throw new Error('bad ' + key);
+                        state[key] = v.toLowerCase();
+                    } else if (bools.includes(key)) {
+                        if (typeof v !== 'boolean') throw new Error('bad ' + key);
+                        state[key] = v;
+                    } else {
+                        throw new Error('unknown key ' + key);
+                    }
+                }
+                syncInspector(); syncUniformsFromState(); showToast('Applied Sky Recipe JSON!');
+            } catch { showToast('Invalid recipe JSON (unknown key or out of range).'); }
+        });
+
+        // =========================================================================
+        // 8. RESIZE & ANIMATION LOOP
+        // =========================================================================
+        function handleResize() {
+            const w = viewportEl.clientWidth, h = viewportEl.clientHeight;
+            if (w > 0 && h > 0) { camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); }
+        }
+        window.addEventListener('resize', handleResize);
+
+        const clock = new THREE.Clock();
+        let frameCount = 0;
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const t = clock.getElapsedTime();
+            skyUniforms.uTime.value = t;
+
+            // Storm Lightning FX
+            if (state.lightning) {
+                const pulse = Math.sin(t * 7.3) * Math.sin(t * 19.1) * Math.sin(t * 3.7);
+                skyUniforms.uLightning.value = pulse > 0.88 ? (pulse - 0.88) * 14.0 : 0.0;
+            } else {
+                skyUniforms.uLightning.value = 0.0;
+            }
+
+            // Update CubeMap IBL for Spheres & Water every ~12 frames or on change
+            if (needsIBLUpdate || (frameCount % 12 === 0 && (state.showIBL || state.showWater))) {
+                iblGroup.visible = false;
+                waterMesh.visible = false;
+                cubeCam.update(renderer, scene);
+                iblGroup.visible = state.showIBL;
+                waterMesh.visible = state.showWater;
+                needsIBLUpdate = false;
+            }
+            frameCount++;
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = () => {
+            renderPresetList();
+            loadPreset(SKY_PRESETS[0]); // Default: Senja Jawa (Golden Hour)
+            handleResize();
+            animate();
+        };
+    </script>
+</body>
+</html>

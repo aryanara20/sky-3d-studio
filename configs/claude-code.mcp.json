@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "sky3d": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "/ABSOLUTE/PATH/TO/sky-3d-studio/mcp/sky3d-mcp-server.mjs"
+      ],
+      "env": {
+        "SKY3D_OUTPUT_DIR": "/ABSOLUTE/PATH/TO/your-project"
+      }
+    }
+  }
+}

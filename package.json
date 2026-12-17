@@ -1,0 +1,53 @@
+{
+  "name": "sky3d-mcp-server",
+  "version": "2.0.0",
+  "type": "module",
+  "description": "Sky 3D Studio World Edition MCP server \u2014 24 procedural skies as .hdr/.png/.glb for Muse, Hermes, Claude Code, Claude Desktop, and Codex. Zero dependencies.",
+  "license": "MIT",
+  "author": "Rama Nararya Anuraga (SAVOSARENTEAM)",
+  "homepage": "https://github.com/aryanara20/sky-3d-studio",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aryanara20/sky-3d-studio.git"
+  },
+  "bin": {
+    "sky3d-mcp-server": "mcp/sky3d-mcp-server.mjs"
+  },
+  "main": "mcp/sky3d-mcp-server.mjs",
+  "files": [
+    "index.html",
+    "mcp",
+    "configs",
+    "skill",
+    "examples",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node mcp/sky3d-mcp-server.mjs",
+    "check": "node --check mcp/sky3d-mcp-server.mjs",
+    "test": "node tests/test-server.mjs"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "sky",
+    "hdri",
+    "hdr",
+    "skydome",
+    "glb",
+    "gltf",
+    "procedural",
+    "godot",
+    "blender",
+    "claude-code",
+    "codex",
+    "hermes",
+    "muse"
+  ],
+  "dependencies": {}
+}

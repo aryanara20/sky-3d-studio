@@ -1,0 +1,9 @@
+# Append to ~/.codex/config.toml (all projects)
+# or <repo>/.codex/config.toml (trusted projects only)
+[mcp_servers.sky3d]
+command = "node"
+args = ["/ABSOLUTE/PATH/TO/sky-3d-studio/mcp/sky3d-mcp-server.mjs"]
+cwd = "/ABSOLUTE/PATH/TO/your-project"
+
+[mcp_servers.sky3d.env]
+SKY3D_OUTPUT_DIR = "/ABSOLUTE/PATH/TO/your-project"

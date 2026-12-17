@@ -1,0 +1,50 @@
+{
+  "_comment": "Example MCP tools/call payloads. outputPath is relative to SKY3D_OUTPUT_DIR; existing files are kept unless overwrite is true.",
+  "calls": [
+    {
+      "tool": "list_sky_presets",
+      "arguments": {
+        "category": "Nusantara"
+      }
+    },
+    {
+      "tool": "generate_sky_hdr",
+      "arguments": {
+        "presetId": "senja_jawa",
+        "outputPath": "assets/sky/senja_jawa.hdr",
+        "width": 2048,
+        "seed": 4281
+      }
+    },
+    {
+      "tool": "generate_sky_png",
+      "arguments": {
+        "presetId": "siang_tropis",
+        "outputPath": "assets/sky/siang_tropis.png",
+        "width": 2048
+      }
+    },
+    {
+      "tool": "generate_skydome_glb",
+      "arguments": {
+        "presetId": "malam_desa",
+        "outputPath": "assets/sky/malam_desa_dome.glb",
+        "textureWidth": 1024,
+        "radius": 50
+      }
+    },
+    {
+      "tool": "generate_sky_png",
+      "arguments": {
+        "presetId": "sunset_bali",
+        "outputPath": "assets/sky/sunset_bali_custom.png",
+        "width": 1024,
+        "recipe": {
+          "elev": 3,
+          "cCov": 0.3,
+          "sil": 4
+        }
+      }
+    }
+  ]
+}
